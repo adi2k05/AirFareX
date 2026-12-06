@@ -1,0 +1,23 @@
+version: "1.0.0"
+description: "Advance-purchase booking horizon configuration aligned with SIH26056 R4 and MoSPI CPI 2024"
+
+headline_window: 21
+
+interim_t21_proxy_windows:
+  - 15
+  - 30
+
+ps_composite_weights:
+  1: 0.20
+  7: 0.20
+  15: 0.20
+  30: 0.20
+  45: 0.20
+
+monitored_windows:
+  - 1
+  - 7
+  - 15
+  - 21
+  - 30
+  - 45

@@ -1,0 +1,68 @@
+project:
+  name: "AirFareX — Real-Time Airfare Price Index (APIx)"
+  problem_statement: "SIH26056"
+  organization: "Ministry of Statistics and Programme Implementation (MoSPI)"
+  method_version: "2.0.0-mospi-matched-jevons"
+  status: "production"
+
+basket:
+  default_file: "config/basket_FY2025-26.csv"
+  sensitivity_file: "config/basket_dgca20.csv"
+  lead_time_weights_file: "config/lead_time_weights.yaml"
+
+base_period:
+  start_date: "2026-09-04"
+  end_date: "2026-09-30"
+  index_base: 100.0
+  mospi_anchor_month: "2026-09"
+  mospi_anchor_value: 136.69
+  mospi_item_code: "294"
+  mospi_coicop: "07.3.3.1.2.01"
+
+index_parameters:
+  formula: "monthly_linked_matched_jevons"
+  min_item_base_days: 5
+  min_matched_items_per_cell: 5
+  outlier_lower_mult: 0.20
+  outlier_upper_mult: 5.00
+  min_weight_coverage_ratio: 0.90
+  min_publish_days_per_month: 20
+  fare_definition: "total_fare"
+  freeze_published_vintages: true
+
+cleaning:
+  nonstop_only: true
+  excluded_alternate_airports:
+    - "HDO"
+    - "NMI"
+    - "GOX"
+  junk_airline_tokens:
+    - "VIEW FARES"
+    - "PARTNER"
+    - "UNKNOWN"
+    - "N/A"
+    - "NULL"
+    - "NONE"
+  canonical_airlines:
+    "indigo": "IndiGo"
+    "6e": "IndiGo"
+    "air india": "Air India"
+    "airindia": "Air India"
+    "ai": "Air India"
+    "air india express": "Air India Express"
+    "air-india express": "Air India Express"
+    "airindia express": "Air India Express"
+    "ix": "Air India Express"
+    "akasa air": "Akasa Air"
+    "akasaair": "Akasa Air"
+    "akasa": "Akasa Air"
+    "qp": "Akasa Air"
+    "spicejet": "SpiceJet"
+    "spice jet": "SpiceJet"
+    "sg": "SpiceJet"
+    "alliance air": "Alliance Air"
+    "9i": "Alliance Air"
+    "star air": "Star Air"
+    "s5": "Star Air"
+    "fly91": "Fly91"
+    "ic": "Fly91"

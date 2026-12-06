@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AirFareX</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✈️</text></svg>">
+    <link rel="stylesheet" href="/css/dashboard.css?v=20261206-v2">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+</head>
+<body>
+    <section id="airfarex-intro" class="airfarex-intro" aria-label="AirFareX introduction">
+        <div class="airfarex-intro-copy">
+            <p class="airfarex-intro-eyebrow">Government of India · Statistical analysis</p>
+            <h1 class="airfarex-intro-brand">AirFare<span>X</span></h1>
+            <p class="airfarex-intro-system-name">Airfare Analysis System for MoSPI</p>
+            <p class="airfarex-intro-department">Ministry of Statistics and Programme Implementation</p>
+            <div class="airfarex-intro-progress"><span></span></div>
+            <p class="airfarex-intro-loading-label">Preparing dashboard</p>
+        </div>
+    </section>
+
+    <div id="loading-badge" class="loading-overlay">
+        <div class="spinner"></div>
+        <span>Updating data...</span>
+    </div>
+
+    <main class="main-wrapper">
+        <div class="block-container">
+            <div class="top-shell">
+                <div class="hero">
+                    <h1>AirFareX</h1>
+                </div>
+                <div class="judge-strip">
+                    <div class="judge-card">
+                        <div class="label">Headline APIx-21</div>
+                        <div class="value" id="hdr-headline-index">—</div>
+                    </div>
+                    <div class="judge-card">
+                        <div class="label">Latest date</div>
+                        <div class="value" id="hdr-latest-date">—</div>
+                    </div>
+                    <div class="judge-card">
+                        <div class="label">Routes (DGCA Basket)</div>
+                        <div class="value" id="hdr-routes">—</div>
+                    </div>
+                    <div class="judge-card">
+                        <div class="label">Lead windows</div>
+                        <div class="value" id="hdr-lead-windows">—</div>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="nav-segmented" id="main-navigation">
+                <button class="nav-item active" data-tab="overview">📊 Overview</button>
+                <button class="nav-item" data-tab="index-analytics">📈 Index Analytics</button>
+                <button class="nav-item" data-tab="route-intelligence">🗺 Route Intelligence</button>
+                <button class="nav-item" data-tab="india-route-map">🇮🇳 India Route Map</button>
+                <button class="nav-item" data-tab="lead-time">⏱ Lead-Time Analysis</button>
+                <button class="nav-item" data-tab="channels">✈️ Channels &amp; Airlines</button>
+                <button class="nav-item" data-tab="data-quality">🛡 Data Quality</button>
+                <button class="nav-item" data-tab="source-health">📡 Source Health</button>
+                <button class="nav-item" data-tab="raw-explorer">🔎 Raw Data Explorer</button>
+                <button class="nav-item" data-tab="nso-backtest">🏛 NSO Export &amp; Back-Test</button>
+                <button class="nav-item" data-tab="automation">⚙️ Automation</button>
+            </nav>
+
+            <section class="tab-content active" id="tab-overview">
+                <h3 class="st-subheader">Airfare Price Index at a Glance</h3>
+                <div class="grid-cols-6" id="overview-kpis">
+                    <div class="st-metric latest-index-card">
+                        <div class="st-metric-label">Latest APIx-21 (CPI Comparable)</div>
+                        <div class="st-metric-value" id="ov-latest-index">—</div>
+                        <div class="st-metric-delta" id="ov-period-change">—</div>
+                    </div>
+                    <div class="st-metric">
+                        <div class="st-metric-label">PS-5 Composite Index</div>
+                        <div class="st-metric-value" id="ov-composite-index">—</div>
+                        <div class="st-caption" id="ov-prev-index">Prev APIx-21: —</div>
+                    </div>
+                    <div class="st-metric">
+                        <div class="st-metric-label">Clean Nonstop Quotes</div>
+                        <div class="st-metric-value" id="ov-total-obs">—</div>
+                    </div>
+                    <div class="st-metric">
+                        <div class="st-metric-label">DGCA Basket Routes</div>
+                        <div class="st-metric-value" id="ov-total-routes">—</div>
+                    </div>
+                    <div class="st-metric">
+                        <div class="st-metric-label">Hygiene Retention (%)</div>
+                        <div class="st-metric-value" id="ov-retention-rate">—</div>
+                        <div class="st-caption">Nonstop &amp; canonical carriers</div>
+                    </div>
+                    <div class="st-metric">
+                        <div class="st-metric-label">Monitored Sources</div>
+                        <div class="st-metric-value" id="ov-source-count">—</div>
+                    </div>
+                </div>
+
+                <div class="callout movement-callout" id="ov-movement-callout">
+                    <b>Base = 100 (4–30 Sep 2026)</b> · Method: Matched-Item Jevons + Fixed DGCA Weights · Loading series...
+                </div>
+
+                <h3 class="st-subheader">Airfare Price Index Trajectory (APIx-21 vs. PS-5 Composite)</h3>
+                <div id="ov-overall-chart" class="chart-container" style="min-height: 360px;"></div>
+
+                <div class="grid-cols-split">
+                    <div>
+                        <h3 class="st-subheader">MoSPI CPI 2024 Benchmark Overlay (Sep 2026 = 100)</h3>
+                        <div id="ov-mospi-chart" class="chart-container" style="min-height: 320px;"></div>
+                        <div class="st-caption">
+                            Official MoSPI eSankhyiki CPI Domestic Airfare (Item 294, All-India Combined) rebased to Sep 2026 = 100.
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="st-subheader">Top Corridor Movements (APIx-21)</h3>
+                        <div id="ov-route-pulse-chart" class="chart-container" style="min-height: 320px;"></div>
+                        <div class="st-caption">
+                            Weighted by FY 2025-26 DGCA city-pair passenger shares.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid-cols-split">
+                    <div>
+                        <h3 class="st-subheader">Source Observation Share</h3>
+                        <div id="ov-source-pie-chart" class="chart-container" style="min-height: 300px;"></div>
+                    </div>
+                    <div>
+                        <h3 class="st-subheader">Ingestion &amp; Hygiene Summary</h3>
+                        <div id="ov-quality-table"></div>
+                        <div class="grid-cols-3" style="margin-top: 1rem;">
+                            <div class="st-metric">
+                                <div class="st-metric-label">Missing</div>
+                                <div class="st-metric-value" id="ov-qa-missing" style="font-size: 1.45rem;">0.00%</div>
+                            </div>
+                            <div class="st-metric">
+                                <div class="st-metric-label">Duplicates</div>
+                                <div class="st-metric-value" id="ov-qa-duplicates" style="font-size: 1.45rem;">—</div>
+                            </div>
+                            <div class="st-metric">
+                                <div class="st-metric-label">Hygiene Score</div>
+                                <div class="st-metric-value" id="ov-qa-quality" style="font-size: 1.45rem;">—</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="tab-content" id="tab-index-analytics">
+                <h3 class="st-subheader">Index Analytics (Daily, Weekly &amp; Monthly Geometric Series)</h3>
+                <div class="section-note">
+                    Elementary level: Matched-Item Jevons geometric mean of price relatives (Base: 4–30 Sep 2026 = 100). Higher level: Fixed-weight Young / Modified Laspeyres arithmetic mean using frozen FY 2025-26 DGCA passenger weights.
+                </div>
+
+                <div id="idx-main-chart" class="chart-container" style="min-height: 370px;"></div>
+
+                <div class="grid-cols-2">
+                    <div>
+                        <h4 class="st-heading">Weekly Geometric Index</h4>
+                        <div id="idx-weekly-table"></div>
+                    </div>
+                    <div>
+                        <h4 class="st-heading">Monthly Geometric Index &amp; MoSPI CPI Alignment</h4>
+                        <div id="idx-monthly-table"></div>
+                    </div>
+                </div>
+
+                <h4 class="st-heading">Daily Index &amp; Coverage Audit Trail</h4>
+                <div id="idx-audit-trail-table"></div>
+            </section>
+
+            <section class="tab-content" id="tab-route-intelligence">
+                <h3 class="st-subheader">Route Intelligence &amp; DGCA Corridor Basket</h3>
+                <div class="section-note">
+                    20 directional city-pairs selected via DGCA FY 2025-26 passenger traffic (32.20M total basket passengers). Drop-in replaceable by PSD official weights with zero code changes.
+                </div>
+
+                <div class="grid-cols-4" id="route-kpi-row">
+                    <div class="st-metric">
+                        <div class="st-metric-label">Routes Analysed</div>
+                        <div class="st-metric-value" id="rt-analysed">—</div>
+                    </div>
+                    <div class="st-metric">
+                        <div class="st-metric-label">Largest Daily Increase</div>
+                        <div class="st-metric-value" id="rt-largest-inc" style="font-size: 1.25rem;">—</div>
+                    </div>
+                    <div class="st-metric">
+                        <div class="st-metric-label">Largest Daily Decrease</div>
+                        <div class="st-metric-value" id="rt-largest-dec" style="font-size: 1.25rem;">—</div>
+                    </div>
+                    <div class="st-metric">
+                        <div class="st-metric-label">Median Route APIx-21</div>
+                        <div class="st-metric-value" id="rt-median-idx">—</div>
+                    </div>
+                </div>
+
+                <h3 class="st-subheader">Route × Advance-Window Observed Fare Heatmap (INR)</h3>
+                <div id="rt-heatmap-chart" class="chart-container" style="min-height: 520px;"></div>
+
+                <h3 class="st-subheader">DGCA FY 2025-26 Basket Weights &amp; Route Rankings</h3>
+                <div id="rt-ranking-table"></div>
+
+                <h3 class="st-subheader">Route Historical Index Explorer</h3>
+                <div class="filter-row">
+                    <label for="route-explorer-select" style="font-weight: 600; font-size: 0.85rem; color: #344257;">Select Route</label>
+                    <select id="route-explorer-select" class="form-select">
+                        <option value="All Routes">All Routes</option>
+                    </select>
+                </div>
+                <div id="rt-explorer-table"></div>
+            </section>
+
+            <section class="tab-content" id="tab-india-route-map">
+                <div class="afx-map-heading">
+                    <div>
+                        <h3 class="st-subheader">India Route Network</h3>
+                        <p class="section-note">
+                            Official Survey of India outline with the monitored domestic airport network.
+                            Select a directional route to inspect its APIx-21 index, DGCA weight, and fare curve.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="afx-map-route-control">
+                    <span class="afx-route-select-kicker">
+                        <span class="afx-route-select-indicator"></span>
+                        START HERE · INTERACTIVE MAP
+                    </span>
+                    <label for="afx-map-route-select">Choose a route to explore</label>
+                    <select id="afx-map-route-select" class="form-select">
+                        <option value="All Routes">All monitored routes</option>
+                    </select>
+                    <small class="afx-route-select-hint">
+                        Select a route to highlight its path, animate the aircraft and explore its statistics.
+                    </small>
+                </div>
+
+                <div class="afx-map-summary">
+                    <div class="afx-map-stat">
+                        <span class="afx-map-stat-label">Monitored connections</span>
+                        <strong id="afx-map-route-count">—</strong>
+                    </div>
+                    <div class="afx-map-stat">
+                        <span class="afx-map-stat-label">Indian airports</span>
+                        <strong id="afx-map-airport-count">—</strong>
+                    </div>
+                    <div class="afx-map-stat">
+                        <span class="afx-map-stat-label">Selected connection</span>
+                        <strong id="afx-map-selected-route">All routes</strong>
+                    </div>
+                    <div class="afx-map-stat">
+                        <span class="afx-map-stat-label">Latest APIx-21 index</span>
+                        <strong id="afx-map-selected-index">—</strong>
+                    </div>
+                </div>
+
+                <div class="afx-map-shell">
+                    <div id="afx-india-route-map" aria-label="Interactive map of India"></div>
+                </div>
+
+                <div class="afx-map-legend">
+                    <span><i class="afx-legend-outline"></i> Survey of India outline</span>
+                    <span><i class="afx-legend-loc"></i> Approximate LoC</span>
+                    <span><i class="afx-legend-line afx-legend-selected"></i> Selected route</span>
+                    <span><i class="afx-legend-line afx-legend-other"></i> Other monitored routes</span>
+                    <span><i class="afx-legend-dot"></i> Monitored airport</span>
+                    <span><i class="afx-legend-river"></i> River</span>
+                    <span><i class="afx-legend-boundary"></i> State / UT boundary</span>
+                </div>
+
+                <p class="st-caption afx-map-attribution">
+                    Outer outline: Survey of India. Approximate LoC: UN Geospatial boundary classification.
+                    State and river overlays: Natural Earth, clipped to SOI outline. See <code>/data/ATTRIBUTION.txt</code>.
+                </p>
+
+                <section class="afx-route-detail-panel" id="afx-map-route-detail-panel">
+                    <div class="afx-route-detail-heading">
+                        <div>
+                            <span class="afx-route-detail-eyebrow">ROUTE INTELLIGENCE</span>
+                            <h3 id="afx-detail-route-title">Select a monitored route</h3>
+                            <p id="afx-detail-route-subtitle">Detailed route statistics will appear here.</p>
+                        </div>
+                        <span class="afx-route-detail-date" id="afx-detail-collection-date">—</span>
+                    </div>
+
+                    <div class="afx-airport-pair">
+                        <div class="afx-airport-card">
+                            <span class="afx-detail-label">ORIGIN AIRPORT</span>
+                            <strong id="afx-detail-origin-code">—</strong>
+                            <span id="afx-detail-origin-name">—</span>
+                            <small id="afx-detail-origin-coords">—</small>
+                        </div>
+                        <div class="afx-airport-direction" aria-hidden="true">→</div>
+                        <div class="afx-airport-card">
+                            <span class="afx-detail-label">DESTINATION AIRPORT</span>
+                            <strong id="afx-detail-destination-code">—</strong>
+                            <span id="afx-detail-destination-name">—</span>
+                            <small id="afx-detail-destination-coords">—</small>
+                        </div>
+                    </div>
+
+                    <div class="afx-detail-metrics">
+                        <div class="afx-detail-metric"><span>Latest APIx-21</span><strong id="afx-detail-index">—</strong></div>
+                        <div class="afx-detail-metric"><span>Previous APIx-21</span><strong id="afx-detail-previous-index">—</strong></div>
+                        <div class="afx-detail-metric"><span>Movement</span><strong id="afx-detail-movement">—</strong></div>
+                        <div class="afx-detail-metric"><span>Route ranking</span><strong id="afx-detail-rank">—</strong></div>
+                        <div class="afx-detail-metric"><span>DGCA Basket Weight</span><strong id="afx-detail-weight">—</strong></div>
+                        <div class="afx-detail-metric"><span>FY 2025-26 Pax</span><strong id="afx-detail-pax">—</strong></div>
+                        <div class="afx-detail-metric"><span>Matched items</span><strong id="afx-detail-observations">—</strong></div>
+                        <div class="afx-detail-metric"><span>Direct distance</span><strong id="afx-detail-distance">—</strong></div>
+                    </div>
+
+                    <h4 class="st-heading">Historical Route Index</h4>
+                    <div id="afx-map-history-chart" class="chart-container" style="min-height: 300px;"></div>
+                    <h4 class="st-heading">Observed Median Fare by Advance Window</h4>
+                    <div id="afx-map-fare-table"></div>
+                </section>
+            </section>
+
+            <section class="tab-content" id="tab-lead-time">
+                <h3 class="st-subheader">Advance-Purchase Lead-Time Analysis</h3>
+                <div class="section-note">
+                    Tracks booking horizon dynamics across T+1, T+7, T+15, T+21 (MoSPI CPI 2024 domestic standard), T+30, and T+45 days.
+                </div>
+
+                <div id="lead-main-chart" class="chart-container" style="min-height: 380px;"></div>
+
+                <h3 class="st-subheader">Observed Fare Escalation by Lead-Time Window</h3>
+                <div id="lead-snapshot-table"></div>
+
+                <h3 class="st-subheader">Lead-Time Corridor Explorer</h3>
+                <div class="grid-cols-2">
+                    <div>
+                        <label for="lead-filter-advance" style="font-weight: 600; font-size: 0.82rem; color: #344257; display: block; margin-bottom: 4px;">Select Lead Time</label>
+                        <select id="lead-filter-advance" class="form-select" style="width: 100%;">
+                            <option value="All Lead Times">All Lead Times</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="lead-filter-route" style="font-weight: 600; font-size: 0.82rem; color: #344257; display: block; margin-bottom: 4px;">Select Route</label>
+                        <select id="lead-filter-route" class="form-select" style="width: 100%;">
+                            <option value="All Routes">All Routes</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="lead-explorer-table" style="margin-top: 1rem;"></div>
+            </section>
+
+            <section class="tab-content" id="tab-channels">
+                <h3 class="st-subheader">Airline Direct vs. OTA Channel Dispersal</h3>
+                <div class="section-note">
+                    Cross-channel price comparison between direct airline booking portals and Online Travel Aggregators (OTAs) computed from real multi-source observations.
+                </div>
+
+                <div class="grid-cols-3" id="ch-kpi-row">
+                    <div class="st-metric">
+                        <div class="st-metric-label">Airline Direct Median Fare</div>
+                        <div class="st-metric-value" id="ch-direct-median">—</div>
+                        <div class="st-caption" id="ch-direct-share">—</div>
+                    </div>
+                    <div class="st-metric">
+                        <div class="st-metric-label">OTA Aggregator Median Fare</div>
+                        <div class="st-metric-value" id="ch-ota-median">—</div>
+                        <div class="st-caption" id="ch-ota-share">—</div>
+                    </div>
+                    <div class="st-metric">
+                        <div class="st-metric-label">Mean OTA vs. Direct Spread</div>
+                        <div class="st-metric-value" id="ch-mean-spread">—</div>
+                        <div class="st-caption">Positive = OTA higher than Direct</div>
+                    </div>
+                </div>
+
+                <h3 class="st-subheader">Route-Level Channel Fare Comparison (Direct vs. OTA)</h3>
+                <div id="ch-spread-chart" class="chart-container" style="min-height: 380px;"></div>
+
+                <h3 class="st-subheader">Per-Portal Fare &amp; Coverage Breakdown</h3>
+                <div id="ch-sources-table"></div>
+
+                <h3 class="st-subheader">Corridor Direct-vs-OTA Spread Table</h3>
+                <div id="ch-spread-table"></div>
+            </section>
+
+            <section class="tab-content" id="tab-data-quality">
+                <h3 class="st-subheader">Data Quality &amp; Statistical Hygiene Command Center</h3>
+                <div class="section-note">
+                    Transparent accounting of multi-carrier pruning, junk label filtering, connecting-flight removal, and fare tax-split provenance.
+                </div>
+
+                <div class="grid-cols-5" id="dq-kpis">
+                    <div class="st-metric"><div class="st-metric-label">Clean Nonstop Rows</div><div class="st-metric-value" id="dq-total-obs">—</div></div>
+                    <div class="st-metric"><div class="st-metric-label">Item-Day Matched Rows</div><div class="st-metric-value" id="dq-item-days">—</div></div>
+                    <div class="st-metric"><div class="st-metric-label">Connecting Removed</div><div class="st-metric-value" id="dq-connecting-pct">—</div></div>
+                    <div class="st-metric"><div class="st-metric-label">Junk / Multi-Carrier</div><div class="st-metric-value" id="dq-junk-pct">—</div></div>
+                    <div class="st-metric"><div class="st-metric-label">Hygiene Score</div><div class="st-metric-value" id="dq-score">—</div></div>
+                </div>
+
+                <h3 class="st-subheader">Pipeline Hygiene Audit Breakdown</h3>
+                <div id="dq-hygiene-table"></div>
+
+                <h3 class="st-subheader">Latest Day IQR Fare Outliers (Monitoring Only)</h3>
+                <div class="grid-cols-3" style="margin-bottom: 1rem;">
+                    <div class="st-metric"><div class="st-metric-label">Flagged Outliers</div><div class="st-metric-value" id="anom-count">—</div></div>
+                    <div class="st-metric"><div class="st-metric-label">Outlier Rate</div><div class="st-metric-value" id="anom-rate">—</div></div>
+                    <div class="st-metric"><div class="st-metric-label">Records Reviewed</div><div class="st-metric-value" id="anom-reviewed">—</div></div>
+                </div>
+                <div id="anom-table"></div>
+            </section>
+
+            <section class="tab-content" id="tab-source-health">
+                <h3 class="st-subheader">Source Health &amp; Observation Coverage</h3>
+                <div class="section-note">
+                    Observed contribution across all 11 monitored direct airline and OTA portals.
+                </div>
+
+                <div class="grid-cols-4" id="sh-kpis">
+                    <div class="st-metric"><div class="st-metric-label">Total Clean Observations</div><div class="st-metric-value" id="sh-total-obs">—</div></div>
+                    <div class="st-metric"><div class="st-metric-label">Active Sources</div><div class="st-metric-value" id="sh-obs-sources">—</div></div>
+                    <div class="st-metric"><div class="st-metric-label">Portal Coverage</div><div class="st-metric-value" id="sh-coverage">—</div></div>
+                    <div class="st-metric"><div class="st-metric-label">Largest Source Share</div><div class="st-metric-value" id="sh-largest-share">—</div></div>
+                </div>
+
+                <div id="sh-share-chart" class="chart-container" style="min-height: 340px; margin-top: 1rem;"></div>
+                <h3 class="st-subheader">Portal Coverage &amp; Fare Summary</h3>
+                <div id="sh-coverage-table"></div>
+            </section>
+
+            <section class="tab-content" id="tab-raw-explorer">
+                <h3 class="st-subheader">Raw Airfare Data Explorer (DuckDB Parquet)</h3>
+                <div class="section-note">
+                    Paginated SQL queries over ZSTD-compressed Parquet with multi-threaded row-group pruning.
+                </div>
+
+                <div class="filter-row">
+                    <div>
+                        <label for="raw-page-size" style="font-weight: 600; font-size: 0.82rem; color: #344257; display: block; margin-bottom: 4px;">Rows per page</label>
+                        <select id="raw-page-size" class="form-select">
+                            <option value="25">25</option>
+                            <option value="50" selected>50</option>
+                            <option value="100">100</option>
+                            <option value="250">250</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="raw-page-number" style="font-weight: 600; font-size: 0.82rem; color: #344257; display: block; margin-bottom: 4px;">Page</label>
+                        <input type="number" id="raw-page-number" class="form-number" min="1" value="1">
+                    </div>
+                </div>
+
+                <div class="grid-cols-3" style="margin-bottom: 1rem;">
+                    <div class="st-metric"><div class="st-metric-label">Matching Observations</div><div class="st-metric-value" id="raw-matching-obs">—</div></div>
+                    <div class="st-metric"><div class="st-metric-label">Page</div><div class="st-metric-value" id="raw-page-indicator">—</div></div>
+                    <div class="st-metric"><div class="st-metric-label">Rows Loaded</div><div class="st-metric-value" id="raw-rows-loaded">—</div></div>
+                </div>
+
+                <div id="raw-data-table"></div>
+
+                <div class="pager-container">
+                    <button id="raw-prev-btn" class="pager-btn">← Previous</button>
+                    <span id="raw-page-status">Page 1</span>
+                    <button id="raw-next-btn" class="pager-btn">Next →</button>
+                </div>
+            </section>
+
+            <section class="tab-content" id="tab-nso-backtest">
+                <h3 class="st-subheader">NSO &amp; RBI Institutional Open Data Repository (SIH26056 R10)</h3>
+                <div class="section-note">
+                    Versioned machine-readable endpoints and downloadable release archives for Price Statistics Division (MoSPI) and Reserve Bank of India (RBI) consumption.
+                </div>
+
+                <div class="grid-cols-4" style="margin-bottom: 1rem;">
+                    <a class="st-metric" href="/api/v1/export/archive.zip" style="text-decoration: none; border-left: 4px solid #16a34a;">
+                        <div class="st-metric-label">Complete Release Package</div>
+                        <div class="st-metric-value" style="font-size: 1.2rem;">📦 Download ZIP</div>
+                        <div class="st-caption">All series, weights &amp; audit JSON</div>
+                    </a>
+                    <a class="st-metric" href="/api/v1/index?frequency=daily&format=csv" style="text-decoration: none; border-left: 4px solid #2563eb;">
+                        <div class="st-metric-label">Daily APIx Time-Series</div>
+                        <div class="st-metric-value" style="font-size: 1.2rem;">📄 Daily CSV</div>
+                        <div class="st-caption">APIx-21 &amp; PS-5 Composite</div>
+                    </a>
+                    <a class="st-metric" href="/api/v1/basket?format=csv" style="text-decoration: none; border-left: 4px solid #d97706;">
+                        <div class="st-metric-label">DGCA FY 2025-26 Basket</div>
+                        <div class="st-metric-value" style="font-size: 1.2rem;">🧭 Weights CSV</div>
+                        <div class="st-caption">20 directional routes</div>
+                    </a>
+                    <a class="st-metric" href="/docs" target="_blank" style="text-decoration: none; border-left: 4px solid #7c3aed;">
+                        <div class="st-metric-label">Interactive Swagger Spec</div>
+                        <div class="st-metric-value" style="font-size: 1.2rem;">🔌 OpenAPI Docs</div>
+                        <div class="st-caption">/api/v1/* endpoints</div>
+                    </a>
+                </div>
+
+                <div class="st-metric" style="margin-bottom: 1.2rem;">
+                    <div class="st-metric-label">Institutional M2M API Key Generator (Header: <code>X-API-Key</code>)</div>
+                    <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.5rem;">
+                        <input type="text" id="key-org-input" class="form-number" placeholder="Organization (e.g. MoSPI PSD / RBI DEPR)" style="min-width: 240px;">
+                        <input type="email" id="key-email-input" class="form-number" placeholder="Official email" style="min-width: 220px;">
+                        <button type="button" class="btn-primary" id="generate-key-btn">Generate API Key</button>
+                    </div>
+                    <div id="generated-key-output" class="st-caption" style="margin-top: 0.5rem; font-family: monospace;">
+                        Demo evaluation key: <code>afx_nso_rbi_institutional_demo_2026</code>
+                    </div>
+                </div>
+
+                <hr class="st-divider">
+
+                <h3 class="st-subheader">MoSPI CPI 2024 Back-Test &amp; Validation Scorecard (SIH26056 R13)</h3>
+                <div class="section-note">
+                    DGCA does not publish a public monthly average-fare table; official MoSPI CPI 2024 Domestic Airfare (Item Code 294, COICOP 07.3.3.1.2.01, All-India Combined) is used as the primary benchmark.
+                </div>
+
+                <div class="grid-cols-4" id="bt-scorecard">
+                    <div class="st-metric"><div class="st-metric-label">Known-Answer Flat Test</div><div class="st-metric-value" id="bt-flat">—</div></div>
+                    <div class="st-metric"><div class="st-metric-label">+5% Uniform Shock Test</div><div class="st-metric-value" id="bt-5pct">—</div></div>
+                    <div class="st-metric"><div class="st-metric-label">Single-Route Weight Shock</div><div class="st-metric-value" id="bt-route-shock">—</div></div>
+                    <div class="st-metric"><div class="st-metric-label">No-Look-Ahead Replay</div><div class="st-metric-value" id="bt-replay">—</div></div>
+                </div>
+
+                <h4 class="st-heading">MoSPI CPI Airfare Comparison (Anchored Sep 2026 = 100)</h4>
+                <div id="bt-mospi-table"></div>
+
+                <h4 class="st-heading">Verified Q3–Q4 2026 Macroeconomic &amp; Seasonal Event Markers</h4>
+                <div id="bt-events-table"></div>
+            </section>
+
+            <section class="tab-content" id="tab-automation">
+                <h3 class="st-subheader">Smart Automation &amp; Governance Control Center</h3>
+                <div class="section-note">
+                    Audit-driven publication gates, vintage freeze enforcement, and pipeline provenance.
+                </div>
+
+                <div id="auto-pub-banner" class="st-alert"></div>
+                <div class="grid-cols-4" id="auto-gates-container" style="margin-top: 1rem;"></div>
+
+                <h4 class="st-heading">Automated Pipeline Stages</h4>
+                <div id="auto-pipeline-table"></div>
+
+                <h4 class="st-heading">Active Methodology &amp; Basket Metadata</h4>
+                <div id="auto-meta-table"></div>
+            </section>
+        </div>
+    </main>
+
+    <script src="/js/intro-transition.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/js/dashboard.js?v=20261206-v2"></script>
+</body>
+</html>

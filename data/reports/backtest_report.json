@@ -1,0 +1,227 @@
+{
+  "method_version": "2.0.0-mospi-matched-jevons",
+  "basket_version": "FY2025-26-v1",
+  "known_answer_tests": {
+    "flat_test": {
+      "actual": 100.0,
+      "expected": 100.0,
+      "passed": true
+    },
+    "uniform_5pct_test": {
+      "actual": 105.0,
+      "expected": 105.0,
+      "passed": true
+    },
+    "single_route_10pct_test": {
+      "route": "AMD-DEL",
+      "weight": 0.036395,
+      "actual": 100.3639,
+      "expected": 100.3639,
+      "passed": true
+    }
+  },
+  "replay_test": {
+    "cutoff_date": "2026-10-15",
+    "dates_checked": 40,
+    "max_revision_diff": 0.0,
+    "passed": true
+  },
+  "mospi_benchmark": {
+    "benchmark_note": "DGCA does not publish a monthly average-fare table; MoSPI CPI 2024 (Item 294) is the official benchmark.",
+    "anchor_month": "2026-09",
+    "anchor_mospi_value": 136.69,
+    "comparison_table": [
+      {
+        "month": "2026-09",
+        "mospi_index": 136.69,
+        "status": "FINAL",
+        "mospi_rebased_sep100": 100.0,
+        "apix_21": 100.0,
+        "apix_composite": 100.0,
+        "publish_days": 26,
+        "matched_quotes": 231338,
+        "publication_flag": "FINAL",
+        "apix_on_mospi_scale": 136.69,
+        "diff_apix21_vs_mospi": 0.0
+      },
+      {
+        "month": "2026-10",
+        "mospi_index": 154.95,
+        "status": "PROVISIONAL",
+        "mospi_rebased_sep100": 113.36,
+        "apix_21": 116.64,
+        "apix_composite": 107.0679,
+        "publish_days": 30,
+        "matched_quotes": 432188,
+        "publication_flag": "FINAL",
+        "apix_on_mospi_scale": 159.44,
+        "diff_apix21_vs_mospi": 3.28
+      }
+    ],
+    "evaluations": [
+      {
+        "month": "2026-10",
+        "mospi_rebased": 113.36,
+        "apix_21": 116.64,
+        "apix_composite": 107.0679,
+        "diff_points": 3.28,
+        "same_direction": true,
+        "within_tolerance": true,
+        "verdict": "PASS"
+      }
+    ]
+  },
+  "source_subset_stability": [
+    {
+      "subset": "All Sources (Matched)",
+      "monthly": [
+        {
+          "month": "2026-09",
+          "apix_21": 100.0,
+          "apix_composite": 100.0,
+          "publish_days": 26,
+          "matched_quotes": 231338,
+          "publication_flag": "FINAL"
+        },
+        {
+          "month": "2026-10",
+          "apix_21": 116.64,
+          "apix_composite": 107.0679,
+          "publish_days": 30,
+          "matched_quotes": 432188,
+          "publication_flag": "FINAL"
+        },
+        {
+          "month": "2026-11",
+          "apix_21": 109.0606,
+          "apix_composite": 109.1533,
+          "publish_days": 30,
+          "matched_quotes": 1016452,
+          "publication_flag": "FINAL"
+        },
+        {
+          "month": "2026-12",
+          "apix_21": 113.9335,
+          "apix_composite": 110.7211,
+          "publish_days": 7,
+          "matched_quotes": 231535,
+          "publication_flag": "PROVISIONAL"
+        }
+      ]
+    },
+    {
+      "subset": "EaseMyTrip Only (Constant Source)",
+      "monthly": [
+        {
+          "month": "2026-09",
+          "apix_21": 100.0,
+          "apix_composite": 100.0,
+          "publish_days": 16,
+          "matched_quotes": 54018,
+          "publication_flag": "PROVISIONAL"
+        },
+        {
+          "month": "2026-10",
+          "apix_21": 116.1431,
+          "apix_composite": 106.1842,
+          "publish_days": 30,
+          "matched_quotes": 56718,
+          "publication_flag": "FINAL"
+        },
+        {
+          "month": "2026-11",
+          "apix_21": 107.3161,
+          "apix_composite": 107.1855,
+          "publish_days": 30,
+          "matched_quotes": 236800,
+          "publication_flag": "FINAL"
+        },
+        {
+          "month": "2026-12",
+          "apix_21": 112.5677,
+          "apix_composite": 108.5488,
+          "publish_days": 7,
+          "matched_quotes": 57194,
+          "publication_flag": "PROVISIONAL"
+        }
+      ]
+    }
+  ],
+  "bootstrap_ci_sample": [
+    {
+      "collection_date": "2026-11-23",
+      "ci_lower_95": 101.19,
+      "ci_upper_95": 107.88
+    },
+    {
+      "collection_date": "2026-11-24",
+      "ci_lower_95": 106.45,
+      "ci_upper_95": 114.96
+    },
+    {
+      "collection_date": "2026-11-25",
+      "ci_lower_95": 108.88,
+      "ci_upper_95": 118.36
+    },
+    {
+      "collection_date": "2026-11-26",
+      "ci_lower_95": 110.09,
+      "ci_upper_95": 121.03
+    },
+    {
+      "collection_date": "2026-11-27",
+      "ci_lower_95": 110.51,
+      "ci_upper_95": 120.44
+    },
+    {
+      "collection_date": "2026-11-28",
+      "ci_lower_95": 110.59,
+      "ci_upper_95": 122.47
+    },
+    {
+      "collection_date": "2026-11-29",
+      "ci_lower_95": 102.49,
+      "ci_upper_95": 110.98
+    },
+    {
+      "collection_date": "2026-11-30",
+      "ci_lower_95": 102.46,
+      "ci_upper_95": 111.05
+    },
+    {
+      "collection_date": "2026-12-01",
+      "ci_lower_95": 102.35,
+      "ci_upper_95": 106.04
+    },
+    {
+      "collection_date": "2026-12-02",
+      "ci_lower_95": 107.08,
+      "ci_upper_95": 111.63
+    },
+    {
+      "collection_date": "2026-12-03",
+      "ci_lower_95": 121.68,
+      "ci_upper_95": 128.0
+    },
+    {
+      "collection_date": "2026-12-04",
+      "ci_lower_95": 125.36,
+      "ci_upper_95": 133.8
+    },
+    {
+      "collection_date": "2026-12-05",
+      "ci_lower_95": 115.56,
+      "ci_upper_95": 120.89
+    },
+    {
+      "collection_date": "2026-12-06",
+      "ci_lower_95": 105.02,
+      "ci_upper_95": 109.22
+    },
+    {
+      "collection_date": "2026-12-07",
+      "ci_lower_95": 104.31,
+      "ci_upper_95": 109.54
+    }
+  ]
+}
