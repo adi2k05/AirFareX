@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import time
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ def fetch_upstream_api(
     target_date: str | None = None,
     batch_size: int = 50_000,
     timeout: int = 180,
+    max_retries: int = 5,
 ) -> list[dict[str, Any]]:
     all_records: list[dict[str, Any]] = []
     current_page = 1
@@ -30,9 +32,27 @@ def fetch_upstream_api(
         elif hours_back is not None:
             params["hours_back"] = hours_back
 
-        resp = requests.get(api_url, params=params, timeout=timeout)
-        resp.raise_for_status()
-        payload = resp.json()
+        payload = None
+        for attempt in range(1, max_retries + 1):
+            try:
+                resp = requests.get(api_url, params=params, timeout=timeout)
+                if resp.status_code in (429, 502, 503, 504):
+                    raise requests.exceptions.HTTPError(
+                        f"{resp.status_code} Server Error for url: {resp.url}",
+                        response=resp,
+                    )
+                resp.raise_for_status()
+                payload = resp.json()
+                break
+            except (requests.exceptions.RequestException, ValueError) as exc:
+                if attempt == max_retries:
+                    raise
+                sleep_s = min(5 * (2 ** (attempt - 1)), 60)
+                print(
+                    f"      [warn] Page {current_page} attempt {attempt}/{max_retries} failed ({exc}); "
+                    f"retrying in {sleep_s}s..."
+                )
+                time.sleep(sleep_s)
 
         if isinstance(payload, dict):
             if payload.get("status") not in (None, "ok", "SUCCESS"):
