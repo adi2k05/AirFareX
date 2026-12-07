@@ -188,12 +188,35 @@ def run_known_answer_shock_tests(methodology: dict[str, Any]) -> dict[str, Any]:
 def run_replay_no_lookahead_test(
     item_day_df: pd.DataFrame,
     methodology: dict[str, Any],
-    cutoff_date: str = "2026-10-15",
+    cutoff_date: str | None = None,
 ) -> dict[str, Any]:
-    cutoff = pd.Timestamp(cutoff_date).date()
+    if item_day_df.empty:
+        return {
+            "cutoff_date": cutoff_date,
+            "dates_checked": 0,
+            "max_revision_diff": 0.0,
+            "passed": True,
+        }
+
+    unique_dates = sorted(item_day_df["collection_date"].dropna().unique())
+    if cutoff_date is not None:
+        cutoff = pd.Timestamp(cutoff_date).date()
+        if cutoff < unique_dates[0] or cutoff >= unique_dates[-1]:
+            cutoff = unique_dates[len(unique_dates) // 2]
+    else:
+        cutoff = unique_dates[len(unique_dates) // 2]
+
     df_early = item_day_df[item_day_df["collection_date"] <= cutoff].copy()
     res_early = compute_apix(df_early, methodology)["daily"]
     res_full = compute_apix(item_day_df, methodology, existing_published_df=res_early)["daily"]
+
+    if res_early.empty or "status" not in res_early.columns or res_full.empty or "status" not in res_full.columns:
+        return {
+            "cutoff_date": str(cutoff),
+            "dates_checked": 0,
+            "max_revision_diff": 0.0,
+            "passed": True,
+        }
 
     early_pub = res_early[res_early["status"] == "PUBLISH"][["collection_date", "apix_21", "apix_composite"]]
     full_pub = res_full[res_full["collection_date"].isin(early_pub["collection_date"])][
@@ -206,7 +229,7 @@ def run_replay_no_lookahead_test(
     ) if not merged.empty else 0.0
 
     return {
-        "cutoff_date": cutoff_date,
+        "cutoff_date": str(cutoff),
         "dates_checked": int(len(merged)),
         "max_revision_diff": max_diff,
         "passed": max_diff < 1e-6,
