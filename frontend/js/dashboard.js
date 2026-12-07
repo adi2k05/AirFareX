@@ -496,13 +496,32 @@ async function loadRouteIntelligenceTab() {
                 x: windows.map(w => `T+${w}`),
                 y: routes,
                 type: "heatmap",
-                colorscale: "Blues",
+                colorscale: [
+                    [0.0, "#f2f7fe"],
+                    [0.25, "#dbeafe"],
+                    [0.5, "#93c5fd"],
+                    [0.75, "#4b91f1"],
+                    [1.0, "#1e56c5"],
+                ],
+                xgap: 0,
+                ygap: 0,
                 text: zMatrix.map(row => row.map(v => (v ? `₹${Math.round(v).toLocaleString("en-IN")}` : ""))),
                 texttemplate: "%{text}",
+                textfont: { size: 11.5, color: "#16243a" },
+                colorbar: {
+                    title: { text: "Median Fare (INR)", font: { size: 11.5, color: "#475569" } },
+                    thickness: 14,
+                    outlinewidth: 0,
+                },
                 hovertemplate: "<b>Route: %{y}</b> · <b>Window: %{x}</b><br>Median Fare: <b>₹%{z:,.0f}</b><extra></extra>",
             },
         ],
-        { margin: { l: 90, r: 30, t: 24, b: 48 } }
+        {
+            height: 860,
+            margin: { l: 92, r: 40, t: 24, b: 48 },
+            xaxis: { side: "bottom" },
+            yaxis: { autorange: "reversed" },
+        }
     );
 
     renderTable(
