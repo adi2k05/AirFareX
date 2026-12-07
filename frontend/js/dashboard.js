@@ -471,6 +471,129 @@ async function loadIndexAnalyticsTab() {
     );
 }
 
+function renderRouteHistorySection(routeHistory) {
+    const rows = Array.isArray(routeHistory) ? routeHistory : [];
+    const chartEl = document.getElementById("rt-indices-chart");
+    const filterEl = document.getElementById("rt-history-filter");
+    const tbodyEl = document.getElementById("rt-history-tbody");
+    const captionEl = document.getElementById("rt-history-caption");
+
+    if (!chartEl || !rows.length) return;
+
+    // 1. Group & sort records by route for multi-line Plotly chart
+    const byRoute = new Map();
+    for (const r of rows) {
+        if (!r.route || r.route_index_apix21 == null) continue;
+        if (!byRoute.has(r.route)) byRoute.set(r.route, []);
+        byRoute.get(r.route).push(r);
+    }
+
+    const sortedRoutes = Array.from(byRoute.keys()).sort();
+    const traces = sortedRoutes.map(rt => {
+        const pts = byRoute
+            .get(rt)
+            .slice()
+            .sort((a, b) => String(a.collection_date).localeCompare(String(b.collection_date)));
+
+        return {
+            type: "scatter",
+            mode: "lines",
+            name: rt,
+            x: pts.map(p => p.collection_date),
+            y: pts.map(p => p.route_index_apix21),
+            customdata: pts.map(p => [p.matched_items ?? 0, p.route_index_ps5 ?? "—"]),
+            line: { width: 1.8 },
+            hovertemplate:
+                "<b>%{fullData.name}</b><br>" +
+                "Date: %{x}<br>" +
+                "APIx-21 Index: <b>%{y:.2f}</b><br>" +
+                "PS-5 Index: %{customdata[1]}<br>" +
+                "Matched Items: %{customdata[0]:,}<extra></extra>",
+        };
+    });
+
+    plotChart(
+        "rt-indices-chart",
+        traces,
+        {
+            height: 460,
+            margin: { l: 64, r: 120, t: 24, b: 54 },
+            xaxis: { title: "Collection Date", showgrid: false },
+            yaxis: { title: "Route Index (Sep 2026 = 100)", zeroline: false },
+            hovermode: "closest",
+            shapes: [
+                {
+                    type: "line",
+                    xref: "paper",
+                    x0: 0,
+                    x1: 1,
+                    y0: 100,
+                    y1: 100,
+                    line: { color: "#94a3b8", width: 1, dash: "dot" },
+                },
+            ],
+            legend: {
+                title: { text: "Route" },
+                orientation: "v",
+                x: 1.02,
+                y: 1,
+                font: { size: 11 },
+            },
+        }
+    );
+
+    // 2. Populate Route Index Data Explorer selector & table
+    if (!filterEl || !tbodyEl) return;
+
+    const prevSelection = filterEl.value || "ALL";
+    filterEl.innerHTML =
+        '<option value="ALL">All Routes</option>' +
+        sortedRoutes.map(rt => `<option value="${rt}">${rt.replace("-", " → ")}</option>`).join("");
+    if (sortedRoutes.includes(prevSelection)) filterEl.value = prevSelection;
+
+    const sortedTableRows = rows.slice().sort((a, b) => {
+        const routeCmp = String(a.route).localeCompare(String(b.route));
+        if (routeCmp !== 0) return routeCmp;
+        return String(b.collection_date).localeCompare(String(a.collection_date));
+    });
+
+    const renderRows = selectedRoute => {
+        const filtered =
+            selectedRoute === "ALL"
+                ? sortedTableRows
+                : sortedTableRows.filter(r => r.route === selectedRoute);
+
+        tbodyEl.innerHTML = filtered
+            .map(r => {
+                const routeLabel = String(r.route || "").replace("-", " → ");
+                const apix = r.route_index_apix21 != null ? Number(r.route_index_apix21).toFixed(2) : "—";
+                const ps5 = r.route_index_ps5 != null ? Number(r.route_index_ps5).toFixed(2) : "—";
+                const rel = r.route_rel_apix21 != null ? Number(r.route_rel_apix21).toFixed(2) : "—";
+                const items = r.matched_items != null ? Number(r.matched_items).toLocaleString("en-IN") : "—";
+                const imputed = r.imputed_cells != null ? r.imputed_cells : 0;
+
+                return `
+                    <tr>
+                        <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9;">${r.collection_date ?? "—"}</td>
+                        <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; font-weight: 600;">${routeLabel}</td>
+                        <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; text-align: right;">${apix}</td>
+                        <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; text-align: right;">${ps5}</td>
+                        <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; text-align: right;">${rel}</td>
+                        <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; text-align: right;">${items}</td>
+                        <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; text-align: right;">${imputed}</td>
+                    </tr>`;
+            })
+            .join("");
+
+        if (captionEl) {
+            captionEl.textContent = `Showing ${filtered.length.toLocaleString("en-IN")} route-index records. Use the route selector above to inspect a specific route.`;
+        }
+    };
+
+    filterEl.onchange = () => renderRows(filterEl.value);
+    renderRows(filterEl.value);
+}
+
 async function loadRouteIntelligenceTab() {
     const data = await apiGet("/api/dashboard/route-intelligence");
     const k = data.kpis || {};
@@ -478,6 +601,8 @@ async function loadRouteIntelligenceTab() {
     setText("rt-largest-inc", k.largest_increase || "—");
     setText("rt-largest-dec", k.largest_decrease || "—");
     setText("rt-median-idx", fmtNum(k.median_route_index));
+
+    renderRouteHistorySection(data.route_history || []);
 
     const cells = data.heatmap_table || [];
     const routes = [...new Set(cells.map(c => c.route))].sort();

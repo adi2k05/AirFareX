@@ -206,6 +206,10 @@ def dashboard_route_intelligence(
 
     idx_vals = sorted([float(r["route_index_apix21"]) for r in ranking if r.get("route_index_apix21") is not None])
     median_idx = round(idx_vals[len(idx_vals) // 2], 2) if idx_vals else None
+    route_history = bundle.get("route_history", [])
+    if routes:
+        route_history = [r for r in route_history if r.get("route") in norm_r]
+        route_history = _filter_by_date(route_history, start_date, end_date)
 
     return {
         "empty": len(ranking) == 0,
@@ -226,6 +230,7 @@ def dashboard_route_intelligence(
         "heatmap_table": bundle.get("heatmap_cells", []),
         "basket_weights": bundle.get("basket", []),
         "coverage_table": ranking,
+        "route_history": route_history,
     }
 
 
