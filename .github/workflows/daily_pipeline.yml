@@ -2,7 +2,7 @@ name: Daily AirFareX Pipeline
 
 on:
   schedule:
-    - cron: "30 2 * * *"
+    - cron: "0 9 * * *" # 09:00 UTC = 14:30 IST (2:30 PM IST) daily
   workflow_dispatch:
 
 permissions:
@@ -46,3 +46,7 @@ jobs:
             git commit -m "chore: daily APIx index & backtest refresh $(date -u '+%Y-%m-%d')"
             git push origin HEAD:main
           fi
+
+      - name: Trigger Render deploy hook (optional auto-refresh)
+        if: ${{ secrets.RENDER_DEPLOY_HOOK_URL != '' }}
+        run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
