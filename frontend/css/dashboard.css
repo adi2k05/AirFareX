@@ -951,3 +951,712 @@ h4.st-heading {
     .afx-airport-pair { grid-template-columns: minmax(0, 1fr); }
     .afx-airport-direction { transform: rotate(90deg); }
 }
+
+/* ==========================================================================
+   SINGLE-LINE NAV STRIP: EDGE FADE, HOVER SHIFT ARROWS & DRAG-TO-SCROLL
+   ========================================================================== */
+
+.afx-nav-wrap {
+    position: relative;
+    margin-bottom: 1.5rem;
+    border-radius: 10px;
+}
+
+.nav-segmented {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    background: #eef2f7;
+    border: 1px solid #dbe2ea;
+    border-radius: 10px;
+    padding: 4px;
+    margin-bottom: 0;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    cursor: grab;
+    user-select: none;
+    -webkit-mask-image: linear-gradient(
+        to right,
+        transparent 0%,
+        #000 32px,
+        #000 calc(100% - 32px),
+        transparent 100%
+    );
+    mask-image: linear-gradient(
+        to right,
+        transparent 0%,
+        #000 32px,
+        #000 calc(100% - 32px),
+        transparent 100%
+    );
+}
+
+.nav-segmented::-webkit-scrollbar {
+    display: none;
+}
+
+.nav-segmented.is-dragging {
+    cursor: grabbing;
+    scroll-behavior: auto;
+}
+
+.nav-segmented .nav-item {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 0.48rem 0.88rem;
+}
+
+.afx-nav-shift-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 6;
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: rgba(255, 255, 255, 0.94);
+    color: #16243a;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(22, 36, 58, 0.14);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms ease, transform 160ms ease, background-color 160ms ease;
+}
+
+.afx-nav-shift-btn.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.afx-nav-shift-btn:hover {
+    background: #fce6e5;
+    border-color: #f49b9a;
+    transform: translateY(-50%) scale(1.06);
+}
+
+.afx-nav-shift-prev {
+    left: 6px;
+}
+
+.afx-nav-shift-next {
+    right: 6px;
+}
+
+.top-shell {
+    transition: box-shadow 280ms ease;
+}
+
+.top-shell:hover {
+    box-shadow: 0 16px 38px rgba(15, 45, 72, 0.24);
+}
+
+.judge-card {
+    position: relative;
+    overflow: hidden;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 220ms ease,
+                border-color 220ms ease,
+                box-shadow 220ms ease;
+}
+
+.judge-card::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -120%;
+    width: 70%;
+    height: 100%;
+    background: linear-gradient(
+        105deg,
+        transparent 20%,
+        rgba(255, 255, 255, 0.22) 50%,
+        transparent 80%
+    );
+    transition: left 650ms cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+}
+
+.judge-card:hover {
+    transform: translateY(-3px);
+    background: rgba(255, 255, 255, 0.23);
+    border-color: rgba(255, 255, 255, 0.48);
+    box-shadow: 0 10px 24px rgba(7, 35, 56, 0.22);
+}
+
+.judge-card:hover::after {
+    left: 140%;
+}
+
+@keyframes kpiCardEnter {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.st-metric {
+    animation: kpiCardEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 200ms ease,
+                border-color 200ms ease;
+}
+
+.grid-cols-6 > .st-metric:nth-child(1) { animation-delay: 20ms; }
+.grid-cols-6 > .st-metric:nth-child(2) { animation-delay: 55ms; }
+.grid-cols-6 > .st-metric:nth-child(3) { animation-delay: 90ms; }
+.grid-cols-6 > .st-metric:nth-child(4) { animation-delay: 125ms; }
+.grid-cols-6 > .st-metric:nth-child(5) { animation-delay: 160ms; }
+.grid-cols-6 > .st-metric:nth-child(6) { animation-delay: 195ms; }
+
+.st-metric:hover {
+    transform: translateY(-3px);
+    border-color: #b8cde2;
+    box-shadow: 0 8px 20px rgba(20, 45, 75, 0.08);
+}
+
+.live-status-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: #16a34a;
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55);
+    vertical-align: middle;
+    animation: statusPulse 2.2s infinite;
+}
+
+@keyframes statusPulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55);
+    }
+    70% {
+        box-shadow: 0 0 0 7px rgba(22, 163, 74, 0);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
+    }
+}
+
+.callout.movement-callout {
+    transition: border-left-width 180ms ease, box-shadow 200ms ease;
+}
+
+.callout.movement-callout:hover {
+    border-left-width: 6px;
+    box-shadow: 0 4px 14px rgba(43, 108, 176, 0.09);
+}
+
+.chart-container {
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid #e3e8ef;
+    border-radius: 12px;
+    padding: 0.45rem 0.55rem 0.2rem;
+    transition: box-shadow 220ms ease, border-color 220ms ease, background-color 220ms ease;
+}
+
+.chart-container:hover {
+    background: #ffffff;
+    border-color: #c8d7e6;
+    box-shadow: 0 6px 18px rgba(20, 38, 60, 0.055);
+}
+
+.st-dataframe tbody tr {
+    transition: background-color 140ms ease;
+}
+
+.st-dataframe tbody tr:hover td:first-child {
+    box-shadow: inset 3px 0 0 #2b6cb0;
+}
+
+details.afx-drawer {
+    margin: 0.4rem 0 1.1rem;
+    background: #ffffff;
+    border: 1px solid #dfe5ec;
+    border-radius: 10px;
+    padding: 0.55rem 0.9rem;
+    transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+details.afx-drawer:hover {
+    border-color: #b8cde2;
+}
+
+details.afx-drawer summary {
+    cursor: pointer;
+    font-size: 0.83rem;
+    font-weight: 650;
+    color: #264870;
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+details.afx-drawer summary::after {
+    content: "▾";
+    font-size: 0.9rem;
+    transition: transform 200ms ease;
+}
+
+details.afx-drawer[open] summary::after {
+    transform: rotate(180deg);
+}
+
+.tab-content.active {
+    animation: tabPanelReveal 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes tabPanelReveal {
+    from {
+        opacity: 0;
+        transform: translateY(5px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Keep pointer events enabled on Plotly draglayer so point hovering works, while dragmode=false prevents crop/zoom */
+.chart-container .nsewdrag,
+.chart-container .draglayer,
+.chart-container .zoomlayer {
+    cursor: pointer;
+}
+
+/* ==========================================================================
+   ENHANCED BAR STYLING & INTERACTIVE CHART-TYPE SWITCHER
+   ========================================================================== */
+
+.afx-chart-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin: 0.25rem 0 0.55rem;
+    flex-wrap: wrap;
+}
+
+.afx-chart-type-group {
+    display: inline-flex;
+    background: #eef2f7;
+    border: 1px solid #dbe2ea;
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+}
+
+.afx-chart-type-btn {
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 0.76rem;
+    font-weight: 650;
+    padding: 0.28rem 0.65rem;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 150ms ease;
+}
+
+.afx-chart-type-btn:hover {
+    color: #16243a;
+    background: rgba(255, 255, 255, 0.7);
+}
+
+.afx-chart-type-btn.active {
+    background: #16243a;
+    color: #ffffff;
+    box-shadow: 0 1px 3px rgba(16, 36, 58, 0.22);
+}
+
+.chart-container .trace.bars path {
+    stroke-width: 1.5px !important;
+    transition: opacity 160ms ease;
+}
+
+.chart-container:hover .trace.bars path:not(:hover) {
+    opacity: 0.88;
+}
+
+/* ==========================================================================
+   AIRFAREX BORDERLESS INTRO + SUBTLE AIRCRAFT SHADE + MAGNIFYING LENS
+   ========================================================================== */
+
+.airfarex-intro {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    color: #ffffff;
+    background:
+        radial-gradient(circle at 50% 42%, rgba(16, 36, 59, 0.55), rgba(12, 27, 46, 0.88) 72%),
+        linear-gradient(155deg, #10243b 0%, #16243a 60%, #0c1b2e 100%);
+    opacity: 1;
+    visibility: visible;
+    transform: scale(1);
+    transition:
+        opacity 650ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 650ms cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 650ms;
+}
+
+/* Subtle low-opacity shade of the main AirFareX aircraft photograph */
+.airfarex-intro::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: var(--airfarex-bg);
+    background-size: cover;
+    background-position: center 48%;
+    background-repeat: no-repeat;
+    opacity: 0.11;
+    filter: saturate(0.65) contrast(1.05);
+    pointer-events: none;
+    z-index: 0;
+}
+
+.airfarex-intro.is-leaving {
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(1.02);
+    pointer-events: none;
+}
+
+.afx-intro-bg-grid {
+    position: absolute;
+    inset: -56px;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 56px 56px;
+    animation: afxBgPan 18s linear infinite;
+    pointer-events: none;
+    z-index: 1;
+}
+
+@keyframes afxBgPan {
+    0% { transform: translate(0, 0); }
+    100% { transform: translate(56px, 56px); }
+}
+
+/* Outermost border/card removed for a clean, open full-bleed layout */
+.afx-intro-stage {
+    position: relative;
+    z-index: 2;
+    width: min(92vw, 640px);
+    padding: 8px 4px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    text-align: center;
+}
+
+.afx-intro-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(252, 230, 229, 0.12);
+    border: 1px solid rgba(252, 230, 229, 0.24);
+    color: #fce6e5;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.afx-intro-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #7cc0ff;
+    animation: afxDotBlink 1.5s ease-in-out infinite;
+}
+
+@keyframes afxDotBlink {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(1.35); }
+}
+
+.airfarex-intro-brand {
+    margin: 10px 0 2px;
+    font-size: clamp(40px, 6.2vw, 60px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+    color: #ffffff;
+    text-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+}
+
+.airfarex-intro-brand span {
+    color: #fce6e5;
+}
+
+.airfarex-intro-sub {
+    margin: 4px 0 16px;
+    font-size: 13px;
+    color: rgba(226, 236, 248, 0.82);
+}
+
+.afx-scan-scene {
+    position: relative;
+    margin: 0 auto 14px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(9, 21, 35, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    overflow: hidden;
+}
+
+.afx-scrape-stream {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.afx-scrape-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 10px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.04);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    color: rgba(226, 236, 248, 0.86);
+    animation: afxRowStream 2.4s ease-in-out infinite;
+}
+
+.afx-scrape-row:nth-child(2) { animation-delay: 0.25s; }
+.afx-scrape-row:nth-child(3) { animation-delay: 0.5s; }
+.afx-scrape-row:nth-child(4) { animation-delay: 0.75s; }
+
+@keyframes afxRowStream {
+    0%, 100% { transform: translateX(0); background: rgba(255, 255, 255, 0.04); }
+    50% { transform: translateX(4px); background: rgba(124, 192, 255, 0.12); }
+}
+
+.afx-tag {
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 9.5px;
+    font-weight: 800;
+    color: #10243b;
+    background: #7cc0ff;
+}
+
+.afx-pill {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #fce6e5;
+    background: rgba(252, 230, 229, 0.14);
+}
+
+.afx-magnifier {
+    position: absolute;
+    top: 12px;
+    left: 14%;
+    z-index: 4;
+    pointer-events: none;
+    animation: afxLensHoverScan 2.4s ease-in-out infinite;
+}
+
+.afx-magnifier-glass {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 3px solid #fce6e5;
+    background: radial-gradient(circle at 30% 30%, rgba(124, 192, 255, 0.35), rgba(252, 230, 229, 0.08));
+    box-shadow: 0 0 18px rgba(252, 230, 229, 0.45), inset 0 0 8px rgba(124, 192, 255, 0.35);
+}
+
+.afx-magnifier-handle {
+    width: 4px;
+    height: 15px;
+    border-radius: 4px;
+    background: #fce6e5;
+    transform: translate(26px, -4px) rotate(-42deg);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+@keyframes afxLensHoverScan {
+    0% { left: 10%; top: 8px; transform: rotate(-6deg); }
+    33% { left: 45%; top: 34px; transform: rotate(5deg); }
+    66% { left: 74%; top: 14px; transform: rotate(-4deg); }
+    100% { left: 10%; top: 8px; transform: rotate(-6deg); }
+}
+
+.afx-intro-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+    text-align: left;
+}
+
+.afx-intro-step {
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    font-size: 11px;
+    color: rgba(214, 226, 240, 0.68);
+    transition: all 220ms ease;
+}
+
+.afx-intro-step strong {
+    display: block;
+    font-size: 11.5px;
+    margin-bottom: 2px;
+}
+
+.afx-intro-step.is-active {
+    background: rgba(252, 230, 229, 0.16);
+    border-color: rgba(252, 230, 229, 0.55);
+    color: #ffffff;
+}
+
+.afx-intro-step.is-done {
+    background: rgba(22, 163, 74, 0.16);
+    border-color: rgba(74, 222, 128, 0.45);
+    color: #dcfce7;
+}
+
+.afx-intro-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: rgba(235, 242, 250, 0.88);
+    margin-bottom: 6px;
+}
+
+.afx-intro-pct {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    color: #fce6e5;
+}
+
+.afx-intro-bar-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+}
+
+.afx-intro-bar-fill {
+    width: 0%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #7cc0ff 0%, #fce6e5 100%);
+    transition: width 80ms linear;
+}
+
+@media (max-width: 640px) {
+    .afx-intro-steps {
+        grid-template-columns: 1fr;
+    }
+}
+/* Crisp donut slice borders & subtle hover emphasis on Source Observation Share */
+#ov-source-pie-chart .trace.pie path.slice {
+    stroke: #ffffff !important;
+    stroke-width: 2px !important;
+    transition: opacity 160ms ease;
+}
+
+#ov-source-pie-chart:hover .trace.pie path.slice:not(:hover) {
+    opacity: 0.85;
+}
+
+/* ==========================================================================
+   TOP-RIGHT TECHNICAL DOCUMENTATION BUTTON IN HERO SHELL
+   ========================================================================== */
+
+.afx-header-doc-btn {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0.46rem 0.85rem;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.30);
+    background: rgba(255, 255, 255, 0.16);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        0 4px 14px rgba(7, 35, 56, 0.18);
+    backdrop-filter: blur(12px) saturate(125%);
+    -webkit-backdrop-filter: blur(12px) saturate(125%);
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+    transition:
+        transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 180ms ease,
+        border-color 180ms ease,
+        box-shadow 180ms ease;
+}
+
+.afx-header-doc-btn:hover {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.26);
+    border-color: rgba(255, 255, 255, 0.55);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.30),
+        0 8px 20px rgba(7, 35, 56, 0.26);
+}
+
+.afx-header-doc-btn:active {
+    transform: translateY(0);
+}
+
+.afx-doc-badge {
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(252, 230, 229, 0.24);
+    border: 1px solid rgba(252, 230, 229, 0.42);
+    color: #fce6e5;
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+}
+
+@media (max-width: 640px) {
+    .afx-header-doc-btn {
+        position: static;
+        margin: 0 auto 0.5rem;
+        display: flex;
+        width: fit-content;
+    }
+}

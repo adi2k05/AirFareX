@@ -10,14 +10,72 @@
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 </head>
 <body>
-    <section id="airfarex-intro" class="airfarex-intro" aria-label="AirFareX introduction">
-        <div class="airfarex-intro-copy">
-            <p class="airfarex-intro-eyebrow">Government of India · Statistical analysis</p>
+    <section id="airfarex-intro" class="airfarex-intro" aria-label="AirFareX data scraping and analysis loader">
+        <div class="afx-intro-bg-grid" aria-hidden="true"></div>
+
+        <div class="afx-intro-stage">
+            <div class="afx-intro-kicker">
+                <span class="afx-intro-dot"></span>
+                <span>SIH26056 · FARE SCRAPING &amp; INDEX ANALYSIS</span>
+            </div>
+
             <h1 class="airfarex-intro-brand">AirFare<span>X</span></h1>
-            <p class="airfarex-intro-system-name">Airfare Analysis System for MoSPI</p>
-            <p class="airfarex-intro-department">Ministry of Statistics and Programme Implementation</p>
-            <div class="airfarex-intro-progress"><span></span></div>
-            <p class="airfarex-intro-loading-label">Preparing dashboard</p>
+            <p class="airfarex-intro-sub">Domestic Corridor Scraping, Hygiene &amp; Jevons Analytics</p>
+
+            <!-- Scraping Feed + Hovering Magnifying Glass Over Data Rows -->
+            <div class="afx-scan-scene" aria-hidden="true">
+                <div class="afx-scrape-stream">
+                    <div class="afx-scrape-row">
+                        <span class="afx-tag">SCRAPE</span>
+                        <span>DEL-BOM · T+15 · 6E · ₹5,420</span>
+                        <span class="afx-pill">OK</span>
+                    </div>
+                    <div class="afx-scrape-row">
+                        <span class="afx-tag">SCRAPE</span>
+                        <span>BLR-DEL · T+30 · AI · ₹4,890</span>
+                        <span class="afx-pill">OK</span>
+                    </div>
+                    <div class="afx-scrape-row">
+                        <span class="afx-tag">AUDIT</span>
+                        <span>BOM-HYD · T+7 · QP · NONSTOP</span>
+                        <span class="afx-pill">CLEAN</span>
+                    </div>
+                    <div class="afx-scrape-row">
+                        <span class="afx-tag">INDEX</span>
+                        <span>JEVONS RELATIVE · DGCA WEIGHTED</span>
+                        <span class="afx-pill">100.0</span>
+                    </div>
+                </div>
+
+                <!-- Hovering Magnifying Glass Scanning Across the Data -->
+                <div class="afx-magnifier">
+                    <div class="afx-magnifier-glass"></div>
+                    <div class="afx-magnifier-handle"></div>
+                </div>
+            </div>
+
+            <div class="afx-intro-steps">
+                <div class="afx-intro-step" data-step="0">
+                    <strong>1. Scrape Shards</strong>
+                    <span>Multi-DB fare rows</span>
+                </div>
+                <div class="afx-intro-step" data-step="1">
+                    <strong>2. Lens Audit</strong>
+                    <span>Nonstop &amp; fare check</span>
+                </div>
+                <div class="afx-intro-step" data-step="2">
+                    <strong>3. Async Preload</strong>
+                    <span>Caching charts &amp; API</span>
+                </div>
+            </div>
+
+            <div class="afx-intro-meta">
+                <span class="afx-intro-status">Scraping &amp; syncing *airfare_index.db shards across 20 routes...</span>
+                <span class="afx-intro-pct">0%</span>
+            </div>
+            <div class="afx-intro-bar-track">
+                <div class="afx-intro-bar-fill"></div>
+            </div>
         </div>
     </section>
 
@@ -66,6 +124,7 @@
                 <button class="nav-item" data-tab="automation">⚙️ Automation</button>
             </nav>
 
+            <!-- TAB 1: OVERVIEW -->
             <section class="tab-content active" id="tab-overview">
                 <h3 class="st-subheader">Airfare Price Index at a Glance</h3>
                 <div class="grid-cols-6" id="overview-kpis">
@@ -99,23 +158,41 @@
                 </div>
 
                 <div class="callout movement-callout" id="ov-movement-callout">
-                    <b>Base = 100 (4–30 Sep 2026)</b> · Method: Matched-Item Jevons + Fixed DGCA Weights · Loading series...
+                    <span class="live-status-dot"></span><b>Base = 100 (4–30 Sep 2026)</b> · Method: Matched-Item Jevons + Fixed DGCA Weights · Loading series...
                 </div>
 
                 <h3 class="st-subheader">Airfare Price Index Trajectory (APIx-21 vs. PS-5 Composite)</h3>
                 <div id="ov-overall-chart" class="chart-container" style="min-height: 360px;"></div>
+                <details class="afx-drawer">
+                    <summary>View Daily National Index Series Table</summary>
+                    <div id="ov-overall-table" style="margin-top: 0.65rem;"></div>
+                </details>
 
                 <div class="grid-cols-split">
                     <div>
-                        <h3 class="st-subheader">MoSPI CPI 2024 Benchmark Overlay (Sep 2026 = 100)</h3>
-                        <div id="ov-mospi-chart" class="chart-container" style="min-height: 320px;"></div>
+                        <div class="afx-chart-toolbar">
+                            <h3 class="st-subheader" style="margin: 0;">MoSPI CPI 2024 Benchmark Overlay (Sep 2026 = 100)</h3>
+                            <div class="afx-chart-type-group" data-target="mospi">
+                                <button type="button" class="afx-chart-type-btn active" data-chart-type="bar">Bar</button>
+                                <button type="button" class="afx-chart-type-btn" data-chart-type="line">Line</button>
+                                <button type="button" class="afx-chart-type-btn" data-chart-type="area">Area</button>
+                            </div>
+                        </div>
+                        <div id="ov-mospi-chart" class="chart-container" style="min-height: 330px;"></div>
                         <div class="st-caption">
                             Official MoSPI eSankhyiki CPI Domestic Airfare (Item 294, All-India Combined) rebased to Sep 2026 = 100.
                         </div>
                     </div>
                     <div>
-                        <h3 class="st-subheader">Top Corridor Movements (APIx-21)</h3>
-                        <div id="ov-route-pulse-chart" class="chart-container" style="min-height: 320px;"></div>
+                        <div class="afx-chart-toolbar">
+                            <h3 class="st-subheader" style="margin: 0;">Top Corridor Movements (APIx-21)</h3>
+                            <div class="afx-chart-type-group" data-target="routes">
+                                <button type="button" class="afx-chart-type-btn active" data-chart-type="bar">Bar</button>
+                                <button type="button" class="afx-chart-type-btn" data-chart-type="line">Line</button>
+                                <button type="button" class="afx-chart-type-btn" data-chart-type="area">Area</button>
+                            </div>
+                        </div>
+                        <div id="ov-route-pulse-chart" class="chart-container" style="min-height: 330px;"></div>
                         <div class="st-caption">
                             Weighted by FY 2025-26 DGCA city-pair passenger shares.
                         </div>
@@ -124,8 +201,22 @@
 
                 <div class="grid-cols-split">
                     <div>
+                        <h3 class="st-subheader">Advance-Purchase Lead-Time Curve (T+1 to T+45)</h3>
+                        <div id="ov-lead-chart" class="chart-container" style="min-height: 310px;"></div>
+                        <div class="st-caption">
+                            Median observed fare (INR) across booking lead windows; T+21 is the MoSPI CPI 2024 domestic benchmark horizon.
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="st-subheader">Top Weighted Corridors Snapshot</h3>
+                        <div id="ov-route-pulse-table"></div>
+                    </div>
+                </div>
+
+                <div class="grid-cols-split">
+                    <div>
                         <h3 class="st-subheader">Source Observation Share</h3>
-                        <div id="ov-source-pie-chart" class="chart-container" style="min-height: 300px;"></div>
+                        <div id="ov-source-pie-chart" class="chart-container" style="min-height: 410px;"></div>
                     </div>
                     <div>
                         <h3 class="st-subheader">Ingestion &amp; Hygiene Summary</h3>
@@ -543,7 +634,7 @@
         </div>
     </main>
 
-    <script src="/js/intro-transition.js"></script>
+    <script src="/js/intro-transition.js?v=20261207-intro3"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="/js/dashboard.js?v=20261206-v2"></script>
 </body>

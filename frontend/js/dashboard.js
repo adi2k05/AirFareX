@@ -11,6 +11,11 @@ const state = {
     renderedTabs: {},
     rawPage: 1,
     rawPageSize: 50,
+    overviewData: null,
+    chartTypes: {
+        mospi: "bar",
+        routes: "bar",
+    },
 };
 
 const PLOT_LAYOUT_BASE = {
@@ -18,9 +23,28 @@ const PLOT_LAYOUT_BASE = {
     plot_bgcolor: "rgba(255,255,255,0.65)",
     font: { family: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif', color: "#172033", size: 13 },
     margin: { l: 60, r: 35, t: 45, b: 55 },
-    xaxis: { gridcolor: "#e2e8f0", zeroline: false },
-    yaxis: { gridcolor: "#e2e8f0", zeroline: false },
-    legend: { orientation: "h", y: -0.2 },
+    dragmode: false,
+    hovermode: "closest",
+    hoverlabel: {
+        bgcolor: "#102b46",
+        bordercolor: "#7cc0ff",
+        font: {
+            family: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+            color: "#ffffff",
+            size: 12,
+        },
+    },
+    xaxis: {
+        gridcolor: "#e2e8f0",
+        zeroline: false,
+        fixedrange: true,
+    },
+    yaxis: {
+        gridcolor: "#e2e8f0",
+        zeroline: false,
+        fixedrange: true,
+    },
+    legend: { orientation: "h", y: -0.22 },
 };
 
 function setText(id, val) {
@@ -129,14 +153,131 @@ function plotChart(containerId, traces, extraLayout = {}) {
     const layout = {
         ...PLOT_LAYOUT_BASE,
         ...extraLayout,
-        xaxis: { ...PLOT_LAYOUT_BASE.xaxis, ...(extraLayout.xaxis || {}) },
-        yaxis: { ...PLOT_LAYOUT_BASE.yaxis, ...(extraLayout.yaxis || {}) },
+        dragmode: false,
+        hoverlabel: {
+            ...PLOT_LAYOUT_BASE.hoverlabel,
+            ...(extraLayout.hoverlabel || {}),
+        },
+        xaxis: {
+            ...PLOT_LAYOUT_BASE.xaxis,
+            ...(extraLayout.xaxis || {}),
+            fixedrange: true,
+        },
+        yaxis: {
+            ...PLOT_LAYOUT_BASE.yaxis,
+            ...(extraLayout.yaxis || {}),
+            fixedrange: true,
+        },
     };
-    Plotly.react(el, traces, layout, { responsive: true, displayModeBar: false });
+    Plotly.react(el, traces, layout, {
+        responsive: true,
+        displayModeBar: false,
+        scrollZoom: false,
+        doubleClick: false,
+    });
+}
+
+function buildSeriesTrace({ x, y, name, kind, color, fillColor, customdata, hovertemplate, fmtLabel }) {
+    if (kind === "bar") {
+        return {
+            x,
+            y,
+            customdata,
+            name,
+            type: "bar",
+            text: y.map(v => (v != null && !Number.isNaN(Number(v)) ? (fmtLabel ? fmtLabel(Number(v)) : Number(v).toFixed(1)) : "")),
+            textposition: "outside",
+            cliponaxis: false,
+            marker: {
+                color,
+                line: { color: "#16243a", width: 1.2 },
+            },
+            hovertemplate,
+        };
+    }
+
+    return {
+        x,
+        y,
+        customdata,
+        name,
+        type: "scatter",
+        mode: "lines+markers",
+        fill: kind === "area" ? "tozeroy" : "none",
+        fillcolor: kind === "area" ? fillColor : undefined,
+        line: { color, width: 2.6 },
+        marker: { size: 7, color, line: { color: "#ffffff", width: 1.4 } },
+        hovertemplate,
+    };
+}
+
+function renderOverviewSwitchableCharts(data) {
+    // 1. MoSPI CPI 2024 Benchmark Overlay (Bar / Line / Area)
+    const bench = (data.monthly_benchmark || []).filter(r => r.month >= "2026-08");
+    const mospiKind = state.chartTypes.mospi || "bar";
+    const bMonths = bench.map(r => r.month);
+    const bMospi = bench.map(r => r.mospi_rebased_sep100);
+    const bApix = bench.map(r => r.apix_21);
+
+    plotChart(
+        "ov-mospi-chart",
+        [
+            buildSeriesTrace({
+                x: bMonths,
+                y: bMospi,
+                name: "MoSPI CPI (Rebased Sep=100)",
+                kind: mospiKind,
+                color: "#475569",
+                fillColor: "rgba(71, 85, 105, 0.14)",
+                hovertemplate: "<b>Month: %{x}</b><br>MoSPI Rebased: <b>%{y:.2f}</b><extra></extra>",
+            }),
+            buildSeriesTrace({
+                x: bMonths,
+                y: bApix,
+                name: "APIx-21 Monthly",
+                kind: mospiKind,
+                color: "#1d4ed8",
+                fillColor: "rgba(29, 78, 216, 0.16)",
+                hovertemplate: "<b>Month: %{x}</b><br>APIx-21 Monthly: <b>%{y:.2f}</b><extra></extra>",
+            }),
+        ],
+        {
+            barmode: "group",
+            bargap: 0.24,
+            bargroupgap: 0.10,
+            yaxis: { title: "Index (Sep 2026 = 100)", rangemode: "tozero" },
+        }
+    );
+
+    // 2. Top Corridor Movements (Bar / Line / Area)
+    const routePulse = data.route_pulse_table || [];
+    const topRoutes = routePulse.slice(0, 10);
+    const routesKind = state.chartTypes.routes || "bar";
+
+    plotChart(
+        "ov-route-pulse-chart",
+        [
+            buildSeriesTrace({
+                x: topRoutes.map(r => r.route),
+                y: topRoutes.map(r => r.route_index_apix21),
+                customdata: topRoutes.map(r => [fmtNum(r.weight_pct, 2), fmtPct(r.change_pct)]),
+                name: "Route APIx-21",
+                kind: routesKind,
+                color: "#0d9488",
+                fillColor: "rgba(13, 148, 136, 0.16)",
+                hovertemplate: "<b>Route: %{x}</b><br>Index: <b>%{y:.2f}</b> · Weight: %{customdata[0]}%<br>Change: %{customdata[1]}<extra></extra>",
+            }),
+        ],
+        {
+            bargap: 0.28,
+            yaxis: { title: "Route Index", rangemode: "tozero" },
+        }
+    );
 }
 
 async function loadOverviewTab() {
     const data = await apiGet("/api/dashboard/overview");
+    state.overviewData = data;
     const k = data.kpis || {};
 
     setText("ov-latest-index", fmtNum(k.apix_21));
@@ -157,29 +298,36 @@ async function loadOverviewTab() {
     const callout = document.getElementById("ov-movement-callout");
     if (callout) {
         callout.innerHTML =
-            `<b>Base = 100 (4–30 Sep 2026)</b> · Status: <b>${k.publication_status || "PUBLISH"}</b> · ` +
+            `<span class="live-status-dot"></span><b>Base = 100 (4–30 Sep 2026)</b> · Status: <b>${k.publication_status || "PUBLISH"}</b> · ` +
             `1-Day: <b>${fmtPct(k.period_change)}</b> · 7-Day: <b>${fmtPct(k.change_7d)}</b> · 30-Day: <b>${fmtPct(k.change_30d)}</b>`;
     }
 
     const daily = (data.overall_table || []).filter(r => r.status === "PUBLISH");
     const dates = daily.map(r => r.collection_date);
+    const matchedCounts = daily.map(r => fmtInt(r.matched_quotes));
+    const covPcts = daily.map(r => `${fmtNum((Number(r.weight_coverage || 0) * 100), 1)}%`);
+
     const traces = [
         {
             x: dates,
             y: daily.map(r => r.apix_21),
+            customdata: matchedCounts.map((q, idx) => [q, covPcts[idx]]),
             name: "APIx-21 (MoSPI CPI Comparable)",
             type: "scatter",
             mode: "lines+markers",
             line: { color: "#1d4ed8", width: 2.6 },
-            marker: { size: 5 },
+            marker: { size: 6 },
+            hovertemplate: "<b>Date: %{x}</b><br>APIx-21: <b>%{y:.2f}</b><br>Matched Quotes: %{customdata[0]} · Coverage: %{customdata[1]}<extra></extra>",
         },
         {
             x: dates,
             y: daily.map(r => r.apix_composite),
             name: "PS-5 Window Composite",
             type: "scatter",
-            mode: "lines",
+            mode: "lines+markers",
             line: { color: "#e11d48", width: 2, dash: "dot" },
+            marker: { size: 5 },
+            hovertemplate: "<b>Date: %{x}</b><br>PS-5 Composite: <b>%{y:.2f}</b><extra></extra>",
         },
     ];
     if (daily.some(r => r.ci_upper_95 != null)) {
@@ -191,56 +339,91 @@ async function loadOverviewTab() {
             line: { color: "transparent" },
             name: "95% Bootstrap CI",
             type: "scatter",
+            hoverinfo: "skip",
         });
     }
     plotChart("ov-overall-chart", traces, { yaxis: { title: "Index (Sep 2026 = 100)" } });
-
-    const bench = (data.monthly_benchmark || []).filter(r => r.month >= "2026-08");
-    plotChart(
-        "ov-mospi-chart",
-        [
-            {
-                x: bench.map(r => r.month),
-                y: bench.map(r => r.mospi_rebased_sep100),
-                name: "MoSPI Official CPI Airfare (Rebased Sep=100)",
-                type: "bar",
-                marker: { color: "#94a3b8" },
-            },
-            {
-                x: bench.map(r => r.month),
-                y: bench.map(r => r.apix_21),
-                name: "AirFareX APIx-21 (Monthly Geometric Mean)",
-                type: "bar",
-                marker: { color: "#2563eb" },
-            },
-        ],
-        { barmode: "group", yaxis: { title: "Index (Sep 2026 = 100)" } }
+    renderTable(
+        "ov-overall-table",
+        daily.slice().reverse().slice(0, 25),
+        ["collection_date", "apix_21", "apix_composite", "routes_present", "weight_coverage", "matched_quotes", "status"]
     );
 
-    const topRoutes = (data.route_pulse_table || []).slice(0, 12);
-    plotChart(
-        "ov-route-pulse-chart",
-        [
-            {
-                x: topRoutes.map(r => r.route),
-                y: topRoutes.map(r => r.route_index_apix21),
-                type: "bar",
-                marker: { color: "#0f766e" },
-                name: "Latest Route APIx-21",
-            },
-        ],
-        { yaxis: { title: "Route Index" } }
+    renderOverviewSwitchableCharts(data);
+
+    const routePulse = data.route_pulse_table || [];
+    renderTable(
+        "ov-route-pulse-table",
+        routePulse.slice(0, 8),
+        ["rank", "route", "weight_pct", "route_index_apix21", "change_pct"]
     );
 
-    const srcs = data.source_summary || [];
-    plotChart("ov-source-pie-chart", [
+    const leadRows = (data.lead_table || []).slice().sort((a, b) => Number(a.advance_days) - Number(b.advance_days));
+    plotChart(
+        "ov-lead-chart",
+        [
+            {
+                x: leadRows.map(r => `T+${r.advance_days}d`),
+                y: leadRows.map(r => r.median_fare),
+                customdata: leadRows.map(r => fmtInt(r.observations)),
+                name: "Median Fare (INR)",
+                type: "scatter",
+                mode: "lines+markers",
+                fill: "tozeroy",
+                fillcolor: "rgba(37, 99, 235, 0.10)",
+                line: { color: "#2563eb", width: 2.6 },
+                marker: { size: 7 },
+                hovertemplate: "<b>Window: %{x}</b><br>Median Fare: <b>₹%{y:,.0f}</b><br>Quotes: %{customdata}<extra></extra>",
+            },
+        ],
+        { yaxis: { title: "Median Observed Fare (INR)" } }
+    );
+
+    const srcs = (data.source_summary || []).slice().sort((a, b) => Number(b.observations || 0) - Number(a.observations || 0));
+    const totalSrcObs = srcs.reduce((acc, s) => acc + Number(s.observations || 0), 0);
+
+    plotChart(
+        "ov-source-pie-chart",
+        [
+            {
+                labels: srcs.map(s => s.source),
+                values: srcs.map(s => Number(s.observations || 0)),
+                type: "pie",
+                hole: 0.56,
+                sort: false,
+                direction: "clockwise",
+                domain: { x: [0.06, 0.94], y: [0.22, 0.96] },
+                textinfo: "percent",
+                textposition: "inside",
+                insidetextorientation: "horizontal",
+                textfont: { size: 11.5, color: "#ffffff" },
+                hovertemplate: "<b>%{label}</b><br>Quotes: <b>%{value:,}</b> (%{percent})<extra></extra>",
+            },
+        ],
         {
-            labels: srcs.map(s => s.source),
-            values: srcs.map(s => s.observations),
-            type: "pie",
-            hole: 0.52,
-        },
-    ]);
+            height: 410,
+            margin: { l: 16, r: 16, t: 18, b: 92 },
+            annotations: [
+                {
+                    text: `<b>${fmtInt(totalSrcObs)}</b><br><span style="font-size:11px;color:#64748b;">Clean Quotes</span>`,
+                    x: 0.5,
+                    y: 0.59,
+                    xref: "paper",
+                    yref: "paper",
+                    showarrow: false,
+                    font: { size: 14, color: "#16243a" },
+                },
+            ],
+            legend: {
+                orientation: "h",
+                x: 0.5,
+                xanchor: "center",
+                y: -0.06,
+                yanchor: "top",
+                font: { size: 12, color: "#172033" },
+            },
+        }
+    );
 
     const q = data.quality || {};
     renderTable("ov-quality-table", q.table || []);
@@ -262,14 +445,18 @@ async function loadIndexAnalyticsTab() {
                 type: "scatter",
                 mode: "lines+markers",
                 line: { color: "#1d4ed8", width: 2.5 },
+                marker: { size: 6 },
+                hovertemplate: "<b>Date: %{x}</b><br>APIx-21: <b>%{y:.2f}</b><extra></extra>",
             },
             {
                 x: daily.map(r => r.collection_date),
                 y: daily.map(r => r.apix_composite),
                 name: "PS-5 Composite (T+1..T+45)",
                 type: "scatter",
-                mode: "lines",
+                mode: "lines+markers",
                 line: { color: "#e11d48", width: 2 },
+                marker: { size: 5 },
+                hovertemplate: "<b>Date: %{x}</b><br>PS-5 Composite: <b>%{y:.2f}</b><extra></extra>",
             },
         ],
         { yaxis: { title: "Index Level (Base = 100)" } }
@@ -312,6 +499,7 @@ async function loadRouteIntelligenceTab() {
                 colorscale: "Blues",
                 text: zMatrix.map(row => row.map(v => (v ? `₹${Math.round(v).toLocaleString("en-IN")}` : ""))),
                 texttemplate: "%{text}",
+                hovertemplate: "<b>Route: %{y}</b> · <b>Window: %{x}</b><br>Median Fare: <b>₹%{z:,.0f}</b><extra></extra>",
             },
         ],
         { margin: { l: 90, r: 30, t: 24, b: 48 } }
@@ -353,12 +541,16 @@ async function loadLeadTimeTab() {
 
     const traces = windows.map(w => {
         const sub = series.filter(r => Number(r.advance_days) === w);
+        const label = `T+${w} Days`;
         return {
             x: sub.map(r => r.collection_date),
             y: sub.map(r => r.airfare_index),
-            name: `T+${w} Days`,
+            customdata: sub.map(r => [label, fmtInt(r.matched_items)]),
+            name: label,
             type: "scatter",
-            mode: "lines",
+            mode: "lines+markers",
+            marker: { size: 5.5 },
+            hovertemplate: "<b>Date: %{x}</b> · <b>%{customdata[0]}</b><br>Stratum Index: <b>%{y:.2f}</b><br>Matched Items: %{customdata[1]}<extra></extra>",
         };
     });
     plotChart("lead-main-chart", traces, { yaxis: { title: "Window Stratum Index (Sep = 100)" } });
@@ -418,14 +610,16 @@ async function loadChannelsTab() {
                 y: spreads.map(r => r["Airline Direct"]),
                 name: "Airline Direct Median (INR)",
                 type: "bar",
-                marker: { color: "#0284c7" },
+                marker: { color: "#0284c7", line: { color: "#16243a", width: 1.2 } },
+                hovertemplate: "<b>Route: %{x}</b><br>Direct Median: <b>₹%{y:,.0f}</b><extra></extra>",
             },
             {
                 x: spreads.map(r => r.route),
                 y: spreads.map(r => r["OTA Aggregator"]),
                 name: "OTA Aggregator Median (INR)",
                 type: "bar",
-                marker: { color: "#f97316" },
+                marker: { color: "#f97316", line: { color: "#16243a", width: 1.2 } },
+                hovertemplate: "<b>Route: %{x}</b><br>OTA Median: <b>₹%{y:,.0f}</b><extra></extra>",
             },
         ],
         { barmode: "group", yaxis: { title: "Median Fare (INR)" } }
@@ -481,8 +675,10 @@ async function loadSourceHealthTab() {
             {
                 x: srcs.map(s => s.source),
                 y: srcs.map(s => s.observations),
+                customdata: srcs.map(s => [fmtNum(s.share_pct, 2), fmtInt(s.median_fare)]),
                 type: "bar",
-                marker: { color: "#2563eb" },
+                marker: { color: "#2563eb", line: { color: "#16243a", width: 1.2 } },
+                hovertemplate: "<b>Source: %{x}</b><br>Quotes: <b>%{y:,}</b> (%{customdata[0]}%)<br>Median Fare: ₹%{customdata[1]}<extra></extra>",
             },
         ],
         { yaxis: { title: "Clean Nonstop Observations" } }
@@ -782,7 +978,9 @@ async function indiaMapLoadRouteDetail(route) {
             name: `${route} Route Index`,
             type: "scatter",
             mode: "lines+markers",
+            marker: { size: 6 },
             line: { color: "#1d4ed8" },
+            hovertemplate: "<b>Date: %{x}</b><br>Route Index: <b>%{y:.2f}</b><extra></extra>",
         },
     ]);
     renderTable("afx-map-fare-table", d.fare_table || []);
@@ -820,11 +1018,12 @@ async function loadIndiaRouteMapTab() {
         indiaMapInstance = L.map("afx-india-route-map", {
             zoomControl: true,
             scrollWheelZoom: false,
-            preferCanvas: true,
-            minZoom: 3,
-            maxZoom: 8,
-            maxBounds: [[4.5, 65], [39.5, 100]],
-            maxBoundsViscosity: 0.88,
+            doubleClickZoom: false,
+            touchZoom: false,
+            boxZoom: false,
+            dragging: false,
+            keyboard: false,
+            zoomSnap: 0.2,
             attributionControl: true,
         });
 
@@ -964,6 +1163,163 @@ async function bootstrap() {
 window.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll(".nav-item").forEach(btn => {
         btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
+
+        // Single-line nav strip: drag-to-scroll + near-edge hover shift arrows
+    const navEl = document.getElementById("main-navigation");
+    if (navEl && !navEl.parentElement.classList.contains("afx-nav-wrap")) {
+        const wrap = document.createElement("div");
+        wrap.className = "afx-nav-wrap";
+        navEl.parentNode.insertBefore(wrap, navEl);
+        wrap.appendChild(navEl);
+
+        const prevBtn = document.createElement("button");
+        prevBtn.type = "button";
+        prevBtn.className = "afx-nav-shift-btn afx-nav-shift-prev";
+        prevBtn.setAttribute("aria-label", "Shift tabs left");
+        prevBtn.textContent = "‹";
+
+        const nextBtn = document.createElement("button");
+        nextBtn.type = "button";
+        nextBtn.className = "afx-nav-shift-btn afx-nav-shift-next";
+        nextBtn.setAttribute("aria-label", "Shift tabs right");
+        nextBtn.textContent = "›";
+
+        wrap.appendChild(prevBtn);
+        wrap.appendChild(nextBtn);
+
+        let shiftRaf = null;
+        let shiftDir = 0;
+
+        const updateShiftButtons = () => {
+            const maxScroll = Math.max(0, navEl.scrollWidth - navEl.clientWidth);
+            const cur = navEl.scrollLeft;
+            prevBtn.classList.toggle("is-visible", maxScroll > 4 && cur > 4);
+            nextBtn.classList.toggle("is-visible", maxScroll > 4 && cur < maxScroll - 4);
+        };
+
+        const stepShift = () => {
+            if (shiftDir !== 0) {
+                navEl.scrollLeft += shiftDir * 7;
+                updateShiftButtons();
+                shiftRaf = window.requestAnimationFrame(stepShift);
+            } else {
+                shiftRaf = null;
+            }
+        };
+
+        const startShift = dir => {
+            shiftDir = dir;
+            if (!shiftRaf) shiftRaf = window.requestAnimationFrame(stepShift);
+        };
+
+        const stopShift = () => {
+            shiftDir = 0;
+        };
+
+        wrap.addEventListener("mousemove", e => {
+            if (navEl.classList.contains("is-dragging")) return;
+            const rect = wrap.getBoundingClientRect();
+            const edgeZone = 54;
+            const x = e.clientX - rect.left;
+            const maxScroll = Math.max(0, navEl.scrollWidth - navEl.clientWidth);
+
+            if (x <= edgeZone && navEl.scrollLeft > 2 && maxScroll > 4) {
+                prevBtn.classList.add("is-visible");
+                startShift(-1);
+            } else if (x >= rect.width - edgeZone && navEl.scrollLeft < maxScroll - 2 && maxScroll > 4) {
+                nextBtn.classList.add("is-visible");
+                startShift(1);
+            } else {
+                stopShift();
+                updateShiftButtons();
+            }
+        });
+
+        wrap.addEventListener("mouseleave", () => {
+            stopShift();
+            updateShiftButtons();
+        });
+
+        prevBtn.addEventListener("mouseenter", () => startShift(-1));
+        prevBtn.addEventListener("mouseleave", stopShift);
+        prevBtn.addEventListener("click", () => {
+            navEl.scrollBy({ left: -240, behavior: "smooth" });
+        });
+
+        nextBtn.addEventListener("mouseenter", () => startShift(1));
+        nextBtn.addEventListener("mouseleave", stopShift);
+        nextBtn.addEventListener("click", () => {
+            navEl.scrollBy({ left: 240, behavior: "smooth" });
+        });
+
+        // Drag-to-move horizontal scrolling
+        let isPointerDown = false;
+        let startX = 0;
+        let startScrollLeft = 0;
+        let draggedDistance = 0;
+
+        navEl.addEventListener("mousedown", e => {
+            if (e.button !== 0) return;
+            isPointerDown = true;
+            draggedDistance = 0;
+            startX = e.pageX - navEl.offsetLeft;
+            startScrollLeft = navEl.scrollLeft;
+            navEl.classList.add("is-dragging");
+        });
+
+        window.addEventListener("mouseup", () => {
+            if (!isPointerDown) return;
+            isPointerDown = false;
+            navEl.classList.remove("is-dragging");
+            if (draggedDistance > 6) {
+                navEl.dataset.suppressClick = "1";
+                window.setTimeout(() => {
+                    delete navEl.dataset.suppressClick;
+                }, 50);
+            }
+        });
+
+        navEl.addEventListener("mousemove", e => {
+            if (!isPointerDown) return;
+            e.preventDefault();
+            const x = e.pageX - navEl.offsetLeft;
+            const walk = (x - startX) * 1.25;
+            draggedDistance = Math.max(draggedDistance, Math.abs(walk));
+            navEl.scrollLeft = startScrollLeft - walk;
+            updateShiftButtons();
+        });
+
+        navEl.addEventListener(
+            "click",
+            e => {
+                if (navEl.dataset.suppressClick === "1") {
+                    e.stopPropagation();
+                    e.preventDefault();
+                }
+            },
+            true
+        );
+
+        navEl.addEventListener("scroll", updateShiftButtons, { passive: true });
+        window.addEventListener("resize", updateShiftButtons);
+        window.setTimeout(updateShiftButtons, 120);
+    }
+    });
+
+    document.querySelectorAll(".afx-chart-type-group").forEach(group => {
+        const targetKey = group.getAttribute("data-target");
+        group.querySelectorAll(".afx-chart-type-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const chosenType = btn.getAttribute("data-chart-type");
+                state.chartTypes[targetKey] = chosenType;
+                group.querySelectorAll(".afx-chart-type-btn").forEach(b => {
+                    b.classList.toggle("active", b === btn);
+                });
+                if (state.overviewData) {
+                    renderOverviewSwitchableCharts(state.overviewData);
+                }
+            });
+        });
     });
 
     document.getElementById("route-explorer-select")?.addEventListener("change", loadRouteExplorerRecords);
