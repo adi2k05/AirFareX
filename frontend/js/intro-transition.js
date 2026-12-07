@@ -2,7 +2,7 @@
     const intro = document.getElementById("airfarex-intro");
     if (!intro) return;
 
-    const MIN_DURATION_MS = 2400;
+    const MIN_DURATION_MS = 4800;
     const startTime = Date.now();
     let finished = false;
 
@@ -238,5 +238,5 @@
     Promise.all([minDurationPromise, asyncPreload]).then(finishIntro);
 
     // Safety fallback
-    window.setTimeout(finishIntro, 6500);
+    window.setTimeout(finishIntro, 9000);
 })();
