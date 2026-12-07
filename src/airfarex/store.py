@@ -67,6 +67,98 @@ def _r2_client():
     )
 
 
+def _is_r2_not_found(exc: Exception) -> bool:
+    resp = getattr(exc, "response", None)
+    if not isinstance(resp, dict):
+        return False
+    code = str(resp.get("Error", {}).get("Code", ""))
+    status = str(resp.get("ResponseMetadata", {}).get("HTTPStatusCode", ""))
+    return code in {"404", "NoSuchKey", "NotFound"} or status == "404"
+
+
+def download_r2_artifacts(
+    parquet_path: Path = LOCAL_PARQUET_PATH,
+    bundle_path: Path = DASHBOARD_BUNDLE_PATH,
+) -> tuple[bool, bool]:
+    client = _r2_client()
+    if client is None:
+        raise RuntimeError("R2 credentials missing in environment.")
+
+    parquet_ok = False
+    bundle_ok = False
+
+    parquet_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_pq = parquet_path.with_suffix(".r2tmp.parquet")
+    try:
+        client.download_file(R2_BUCKET, R2_PARQUET_KEY, str(tmp_pq))
+        tmp_pq.replace(parquet_path)
+        parquet_ok = True
+    except Exception as exc:
+        tmp_pq.unlink(missing_ok=True)
+        if not _is_r2_not_found(exc):
+            raise
+
+    bundle_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_bundle = bundle_path.with_suffix(".r2tmp.json")
+    try:
+        client.download_file(R2_BUCKET, R2_BUNDLE_KEY, str(tmp_bundle))
+        tmp_bundle.replace(bundle_path)
+        bundle_ok = True
+    except Exception as exc:
+        tmp_bundle.unlink(missing_ok=True)
+        if not _is_r2_not_found(exc):
+            raise
+
+    return parquet_ok, bundle_ok
+
+
+def upload_r2_artifacts(
+    parquet_path: Path = LOCAL_PARQUET_PATH,
+    bundle_path: Path = DASHBOARD_BUNDLE_PATH,
+) -> None:
+    client = _r2_client()
+    if client is None:
+        raise RuntimeError("R2 credentials missing in environment.")
+    client.upload_file(str(parquet_path), R2_BUCKET, R2_PARQUET_KEY)
+    client.upload_file(str(bundle_path), R2_BUCKET, R2_BUNDLE_KEY)
+
+
+def read_clean_parquet(parquet_path: Path = LOCAL_PARQUET_PATH) -> pd.DataFrame:
+    if not parquet_path.exists():
+        return pd.DataFrame()
+
+    df = pd.read_parquet(parquet_path)
+    if df.empty:
+        return df
+
+    if "collection_timestamp" in df.columns:
+        df["collection_timestamp"] = pd.to_datetime(df["collection_timestamp"], errors="coerce")
+    if "collection_date" in df.columns:
+        df["collection_date"] = pd.to_datetime(df["collection_date"], errors="coerce").dt.date
+    if "travel_date" in df.columns:
+        df["travel_date"] = pd.to_datetime(df["travel_date"], errors="coerce").dt.date
+
+    str_cols = (
+        "source", "route", "origin", "destination", "airline",
+        "flight_number", "departure_time", "arrival_time",
+        "fare_class", "availability", "fare_split_method", "item_id",
+    )
+    for col in str_cols:
+        if col in df.columns:
+            df[col] = df[col].fillna("").astype(str)
+
+    for col in ("base_fare", "taxes", "fees", "total_fare"):
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+
+    if "advance_days" in df.columns:
+        df["advance_days"] = pd.to_numeric(df["advance_days"], errors="coerce")
+    if "stops" in df.columns:
+        df["stops"] = pd.to_numeric(df["stops"], errors="coerce").fillna(0).astype(int)
+
+    return df
+
+
 def resolve_parquet_path() -> Path:
     prefer_r2 = os.getenv("RENDER", "").lower() == "true"
     if LOCAL_PARQUET_PATH.exists() and not prefer_r2:
@@ -439,20 +531,34 @@ class FastRamStore:
                 self._duck_conn = None
                 self._duck_parquet_sig = None
 
+    def _resolve_bundle_path(self) -> Path:
+        prefer_r2 = os.getenv("RENDER", "").lower() == "true"
+        if DASHBOARD_BUNDLE_PATH.exists() and not prefer_r2:
+            return DASHBOARD_BUNDLE_PATH
+
+        client = _r2_client()
+        if client is None:
+            if DASHBOARD_BUNDLE_PATH.exists():
+                return DASHBOARD_BUNDLE_PATH
+            raise FileNotFoundError(
+                f"Dashboard bundle not found at {DASHBOARD_BUNDLE_PATH} and R2 credentials are not set."
+            )
+
+        if prefer_r2:
+            cache_dir = Path(tempfile.gettempdir()) / "airfarex"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            cached_path = cache_dir / "dashboard_bundle.json"
+            if not cached_path.exists():
+                client.download_file(R2_BUCKET, R2_BUNDLE_KEY, str(cached_path))
+            return cached_path
+
+        DASHBOARD_BUNDLE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        client.download_file(R2_BUCKET, R2_BUNDLE_KEY, str(DASHBOARD_BUNDLE_PATH))
+        return DASHBOARD_BUNDLE_PATH
+
     def get_bundle(self) -> dict[str, Any]:
         with self._lock:
-            bundle_path = DASHBOARD_BUNDLE_PATH
-            if not bundle_path.exists():
-                client = _r2_client()
-                if client is not None:
-                    bundle_path.parent.mkdir(parents=True, exist_ok=True)
-                    client.download_file(R2_BUCKET, R2_BUNDLE_KEY, str(bundle_path))
-
-            if not bundle_path.exists():
-                raise FileNotFoundError(
-                    f"Dashboard bundle not found at {bundle_path}. Run `python scripts/run_daily_pipeline.py` first."
-                )
-
+            bundle_path = self._resolve_bundle_path()
             mtime = bundle_path.stat().st_mtime_ns
             if self._bundle_cache is None or self._bundle_mtime != mtime:
                 with bundle_path.open("r", encoding="utf-8") as f:

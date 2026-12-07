@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "0 9 * * *" # 09:00 UTC = 14:30 IST (2:30 PM IST) daily
   workflow_dispatch:
+    inputs:
+      days_back:
+        description: "Number of IST calendar days to refresh from API (2 = yesterday + today)"
+        required: false
+        default: "2"
+        type: string
 
 permissions:
   contents: write
@@ -12,6 +18,7 @@ jobs:
   build-and-publish:
     runs-on: ubuntu-latest
     env:
+      PYTHONUNBUFFERED: "1"
       R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -19,10 +26,11 @@ jobs:
       UPSTREAM_API_URL: ${{ secrets.UPSTREAM_API_URL }}
 
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+          cache: "pip"
 
       - name: Install dependencies
         run: |
@@ -32,10 +40,11 @@ jobs:
       - name: Run unit & mathematical acceptance tests
         run: pytest -v
 
-      - name: Execute unified zero-bloat pipeline & sync R2
+      - name: Execute incremental R2 pipeline (yesterday + today IST)
+        env:
+          DAYS_BACK: ${{ inputs.days_back || '2' }}
         run: |
-          python scripts/run_daily_pipeline.py --source api --hours-back 3000 --save-raw-json --upload-r2
-          python scripts/run_backtest.py
+          python scripts/run_daily_pipeline.py --source api --days-back "$DAYS_BACK" --sync-r2 --upload-r2
 
       - name: Commit updated lightweight reports
         run: |
