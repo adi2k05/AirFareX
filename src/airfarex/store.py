@@ -245,6 +245,12 @@ def build_dashboard_bundle(
     backtest_res = run_full_backtest_suite(item_day_df, methodology)
     ci_df = compute_bootstrap_confidence_band(routes_df, methodology["route_weights"])
     if not daily_df.empty and not ci_df.empty:
+        ci_cols = [
+            c for c in daily_df.columns
+            if c.startswith(("ci_lower_95", "ci_upper_95"))
+        ]
+        if ci_cols:
+            daily_df = daily_df.drop(columns=ci_cols)
         daily_df = daily_df.merge(ci_df, on="collection_date", how="left")
 
     pub_daily = daily_df[daily_df["status"] == "PUBLISH"].copy() if not daily_df.empty else pd.DataFrame()
