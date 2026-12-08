@@ -97,6 +97,7 @@ def main() -> None:
 
     hist_clean_df = pd.DataFrame()
     old_bundle: dict[str, Any] | None = None
+    replaced_dates: set[Any] = set()
 
     if args.sync_r2:
         print("[0/5] Syncing existing historical artifacts from Cloudflare R2...")
@@ -125,7 +126,6 @@ def main() -> None:
 
         new_clean_frames: list[pd.DataFrame] = []
         daily_reports: dict[str, dict[str, Any]] = {}
-        replaced_dates: set[Any] = set()
         raw_archive_batch: list[dict[str, Any]] = []
 
         for d_str in target_dates:
@@ -239,6 +239,13 @@ def main() -> None:
     if old_bundle and old_bundle.get("daily_series"):
         try:
             existing_pub = pd.DataFrame(old_bundle["daily_series"])
+            if replaced_dates and "collection_date" in existing_pub.columns:
+                replaced_iso = {str(d) for d in replaced_dates}
+                existing_pub = existing_pub[
+                    ~existing_pub["collection_date"].astype(str).isin(replaced_iso)
+                ].reset_index(drop=True)
+                if existing_pub.empty:
+                    existing_pub = None
         except Exception:
             existing_pub = None
 
