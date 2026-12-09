@@ -2,7 +2,7 @@ name: Daily AirFareX Pipeline
 
 on:
   schedule:
-    - cron: "0 9 * * *" # 09:00 UTC = 14:30 IST (2:30 PM IST) daily
+    - cron: "47 5 * * *" # 05:47 UTC = 11:17 AM IST daily
   workflow_dispatch:
     inputs:
       days_back:
