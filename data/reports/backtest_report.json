@@ -101,10 +101,10 @@
         },
         {
           "month": "2026-12",
-          "apix_21": 110.9227,
-          "apix_composite": 112.1445,
+          "apix_21": 110.9228,
+          "apix_composite": 112.1438,
           "publish_days": 16,
-          "matched_quotes": 506903,
+          "matched_quotes": 506917,
           "publication_flag": "PROVISIONAL"
         }
       ]
