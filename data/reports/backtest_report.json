@@ -21,8 +21,8 @@
     }
   },
   "replay_test": {
-    "cutoff_date": "2026-10-25",
-    "dates_checked": 50,
+    "cutoff_date": "2026-10-26",
+    "dates_checked": 51,
     "max_revision_diff": 0.0,
     "passed": true
   },
@@ -101,10 +101,10 @@
         },
         {
           "month": "2026-12",
-          "apix_21": 111.5352,
-          "apix_composite": 111.885,
-          "publish_days": 15,
-          "matched_quotes": 472932,
+          "apix_21": 110.9227,
+          "apix_composite": 112.1445,
+          "publish_days": 16,
+          "matched_quotes": 506903,
           "publication_flag": "PROVISIONAL"
         }
       ]
@@ -138,21 +138,16 @@
         },
         {
           "month": "2026-12",
-          "apix_21": 109.2618,
-          "apix_composite": 109.1833,
-          "publish_days": 14,
-          "matched_quotes": 111025,
+          "apix_21": 108.6763,
+          "apix_composite": 109.4603,
+          "publish_days": 15,
+          "matched_quotes": 118941,
           "publication_flag": "PROVISIONAL"
         }
       ]
     }
   ],
   "bootstrap_ci_sample": [
-    {
-      "collection_date": "2026-12-01",
-      "ci_lower_95": 102.35,
-      "ci_upper_95": 106.04
-    },
     {
       "collection_date": "2026-12-02",
       "ci_lower_95": 107.08,
@@ -222,6 +217,11 @@
       "collection_date": "2026-12-16",
       "ci_lower_95": 98.59,
       "ci_upper_95": 102.6
+    },
+    {
+      "collection_date": "2026-12-17",
+      "ci_lower_95": 99.3,
+      "ci_upper_95": 104.32
     }
   ]
 }
