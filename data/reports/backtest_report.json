@@ -101,10 +101,10 @@
         },
         {
           "month": "2026-12",
-          "apix_21": 110.2456,
-          "apix_composite": 110.8853,
+          "apix_21": 110.2494,
+          "apix_composite": 110.885,
           "publish_days": 21,
-          "matched_quotes": 673823,
+          "matched_quotes": 674469,
           "publication_flag": "FINAL"
         }
       ]
@@ -220,8 +220,8 @@
     },
     {
       "collection_date": "2026-12-22",
-      "ci_lower_95": 95.37,
-      "ci_upper_95": 100.01
+      "ci_lower_95": 95.5,
+      "ci_upper_95": 100.1
     }
   ]
 }
