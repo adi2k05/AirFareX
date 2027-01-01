@@ -106,6 +106,14 @@
           "publish_days": 30,
           "matched_quotes": 977555,
           "publication_flag": "FINAL"
+        },
+        {
+          "month": "2027-01",
+          "apix_21": 95.7991,
+          "apix_composite": 95.1819,
+          "publish_days": 1,
+          "matched_quotes": 35425,
+          "publication_flag": "PROVISIONAL"
         }
       ]
     },
@@ -143,16 +151,19 @@
           "publish_days": 29,
           "matched_quotes": 229510,
           "publication_flag": "FINAL"
+        },
+        {
+          "month": "2027-01",
+          "apix_21": 92.8686,
+          "apix_composite": 92.4107,
+          "publish_days": 1,
+          "matched_quotes": 8325,
+          "publication_flag": "PROVISIONAL"
         }
       ]
     }
   ],
   "bootstrap_ci_sample": [
-    {
-      "collection_date": "2026-12-17",
-      "ci_lower_95": 99.3,
-      "ci_upper_95": 104.32
-    },
     {
       "collection_date": "2026-12-18",
       "ci_lower_95": 111.38,
@@ -222,6 +233,11 @@
       "collection_date": "2026-12-31",
       "ci_lower_95": 93.9,
       "ci_upper_95": 99.18
+    },
+    {
+      "collection_date": "2027-01-01",
+      "ci_lower_95": 93.19,
+      "ci_upper_95": 97.82
     }
   ]
 }
