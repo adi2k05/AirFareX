@@ -2,21 +2,32 @@ name: Daily AirFareX Pipeline
 
 on:
   schedule:
-    - cron: "47 5 * * *" # 05:47 UTC = 11:17 AM IST daily
+    - cron: "47 5 * * *" # 05:47 UTC = 11:17 AM IST daily (fallback if SIH26 dispatch did not trigger)
   workflow_dispatch:
     inputs:
       days_back:
-        description: "Number of IST calendar days to refresh from API (2 = yesterday + today)"
+        description: "IST calendar days to refresh from API (2 = yesterday + today)"
         required: false
         default: "2"
+        type: string
+      dates:
+        description: "Optional comma-separated IST dates (YYYY-MM-DD,YYYY-MM-DD); overrides days_back"
+        required: false
+        default: ""
         type: string
 
 permissions:
   contents: write
 
+# Queue overlapping cron + SIH26-dispatched runs sequentially so R2 Parquet writes never race
+concurrency:
+  group: airfarex-daily-pipeline
+  cancel-in-progress: false
+
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     env:
       PYTHONUNBUFFERED: "1"
       R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
@@ -40,24 +51,41 @@ jobs:
       - name: Run unit & mathematical acceptance tests
         run: pytest -v
 
-      - name: Execute incremental R2 pipeline (yesterday + today IST)
+      - name: Execute incremental R2 pipeline (IST date-partition sync)
         env:
           DAYS_BACK: ${{ inputs.days_back || '2' }}
+          TARGET_DATES: ${{ inputs.dates || '' }}
         run: |
-          python scripts/run_daily_pipeline.py --source api --days-back "$DAYS_BACK" --sync-r2 --upload-r2
+          if [ -n "$TARGET_DATES" ]; then
+            python scripts/run_daily_pipeline.py --source api --dates "$TARGET_DATES" --sync-r2 --upload-r2
+          else
+            python scripts/run_daily_pipeline.py --source api --days-back "$DAYS_BACK" --sync-r2 --upload-r2
+          fi
+
+      - name: Generate & verify reproducible back-test report
+        run: python scripts/run_backtest.py --strict
 
       - name: Commit updated lightweight reports
         run: |
+          if [ ! -f data/reports/backtest_report.json ]; then
+            echo "No backtest_report.json generated; skipping commit."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/reports/backtest_report.json
           if ! git diff --cached --quiet; then
             git commit -m "chore: daily APIx index & backtest refresh $(date -u '+%Y-%m-%d')"
+            git pull --rebase --autostash origin main
             git push origin HEAD:main
           fi
 
       - name: Trigger Render deploy hook (optional auto-refresh)
-        if: env.RENDER_DEPLOY_HOOK_URL != ''
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-        run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -fsS --retry 3 --retry-delay 5 --max-time 20 -X POST "$RENDER_DEPLOY_HOOK_URL"
+          else
+            echo "RENDER_DEPLOY_HOOK_URL not configured; skipping deploy hook."
+          fi

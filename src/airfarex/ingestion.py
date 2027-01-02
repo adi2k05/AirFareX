@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -25,51 +26,62 @@ def fetch_upstream_api(
     current_page = 1
     has_next = True
 
-    while has_next:
-        params: dict[str, Any] = {"page": current_page, "size": batch_size}
-        if target_date:
-            params["date"] = target_date
-        elif hours_back is not None:
-            params["hours_back"] = hours_back
+    with requests.Session() as session:
+        session.headers.update({"User-Agent": "AirFareX-Pipeline/2.0"})
 
-        payload = None
-        for attempt in range(1, max_retries + 1):
-            try:
-                resp = requests.get(api_url, params=params, timeout=timeout)
-                if resp.status_code in (429, 502, 503, 504):
-                    raise requests.exceptions.HTTPError(
-                        f"{resp.status_code} Server Error for url: {resp.url}",
-                        response=resp,
+        while has_next:
+            params: dict[str, Any] = {"page": current_page, "size": batch_size}
+            if target_date:
+                params["date"] = target_date
+            elif hours_back is not None:
+                params["hours_back"] = hours_back
+
+            payload = None
+            for attempt in range(1, max_retries + 1):
+                try:
+                    resp = session.get(api_url, params=params, timeout=timeout)
+                    if resp.status_code in (429, 502, 503, 504):
+                        raise requests.exceptions.HTTPError(
+                            f"{resp.status_code} Server Error for url: {resp.url}",
+                            response=resp,
+                        )
+                    resp.raise_for_status()
+                    payload = resp.json()
+                    break
+                except (requests.exceptions.RequestException, ValueError) as exc:
+                    if attempt == max_retries:
+                        raise
+                    sleep_s = min(5 * (2 ** (attempt - 1)), 60)
+                    print(
+                        f"      [warn] Page {current_page} attempt {attempt}/{max_retries} failed ({exc}); "
+                        f"retrying in {sleep_s}s..."
                     )
-                resp.raise_for_status()
-                payload = resp.json()
-                break
-            except (requests.exceptions.RequestException, ValueError) as exc:
-                if attempt == max_retries:
-                    raise
-                sleep_s = min(5 * (2 ** (attempt - 1)), 60)
-                print(
-                    f"      [warn] Page {current_page} attempt {attempt}/{max_retries} failed ({exc}); "
-                    f"retrying in {sleep_s}s..."
-                )
-                time.sleep(sleep_s)
+                    time.sleep(sleep_s)
 
-        if isinstance(payload, dict):
-            if payload.get("status") not in (None, "ok", "SUCCESS"):
-                raise RuntimeError(f"Upstream API error on page {current_page}: {payload}")
-            records = payload.get("data") or payload.get("raw_fares") or []
-            pagination = payload.get("pagination", {})
-            has_next = bool(pagination.get("has_next", False))
-        elif isinstance(payload, list):
-            records = payload
-            has_next = False
-        else:
-            raise ValueError("Unexpected upstream API payload format.")
+            if isinstance(payload, dict):
+                if payload.get("status") not in (None, "ok", "SUCCESS"):
+                    raise RuntimeError(f"Upstream API error on page {current_page}: {payload}")
+                records = payload.get("data") or payload.get("raw_fares") or []
+                pagination = payload.get("pagination", {})
+                has_next = bool(pagination.get("has_next", False))
+            elif isinstance(payload, list):
+                records = payload
+                has_next = False
+            else:
+                raise ValueError("Unexpected upstream API payload format.")
 
-        all_records.extend(records)
-        current_page += 1
+            all_records.extend(records)
+            current_page += 1
 
     return all_records
+
+
+def _connect_sqlite_readonly(db_path: Path) -> sqlite3.Connection:
+    """Opens SQLite in strict read-only mode so SIH26 .db files are never dirtied in Git."""
+    conn = sqlite3.connect(db_path, timeout=30)
+    conn.execute("PRAGMA query_only = ON;")
+    conn.execute("PRAGMA busy_timeout = 30000;")
+    return conn
 
 
 def load_sqlite_raw_fares(
@@ -80,8 +92,14 @@ def load_sqlite_raw_fares(
     if not db_path.exists():
         raise FileNotFoundError(f"SQLite database not found: {db_path}")
 
-    with sqlite3.connect(db_path) as conn:
+    with closing(_connect_sqlite_readonly(db_path)) as conn:
         conn.row_factory = sqlite3.Row
+        tbl = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='raw_fares'"
+        ).fetchone()
+        if not tbl:
+            return []
+
         cols_info = conn.execute("PRAGMA table_info(raw_fares)").fetchall()
         available_cols = {row["name"] for row in cols_info}
 
@@ -92,6 +110,9 @@ def load_sqlite_raw_fares(
             "travel_date", "fare_class", "stops", "availability", "fare_split_method",
         ]
         selected = [c for c in wanted if c in available_cols]
+        if not selected:
+            return []
+
         sql = f"SELECT {', '.join(selected)} FROM raw_fares"
         params: tuple[Any, ...] = ()
         if min_timestamp:
@@ -124,7 +145,7 @@ def load_all_sqlite_shards(
             if db_file.name.lower() == "airfare_index.db":
                 return (1, "9999-12-31")
             try:
-                with sqlite3.connect(db_file) as conn:
+                with closing(_connect_sqlite_readonly(db_file)) as conn:
                     min_ts = conn.execute("SELECT MIN(timestamp) FROM raw_fares").fetchone()[0]
                     return (0, str(min_ts or db_file.name))
             except sqlite3.Error:

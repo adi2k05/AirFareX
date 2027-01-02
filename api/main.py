@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Query
@@ -18,6 +19,8 @@ from src.airfarex.exporter import (
 )
 from src.airfarex.store import PROJECT_ROOT, STORE
 
+
+ACTIVE_PIPELINE_SOURCES = max(1, int(os.getenv("ACTIVE_PIPELINE_SOURCES", "10")))
 
 app = FastAPI(
     title="AirFareX — MoSPI Real-Time Airfare Price Index (APIx)",
@@ -65,13 +68,24 @@ def _filter_by_date(
     return out
 
 
-@app.get("/api/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 def health():
+    bundle_max_date = None
+    bundle_generated_at = None
+    try:
+        bundle = STORE.get_bundle()
+        bundle_max_date = bundle.get("metadata", {}).get("max_date")
+        bundle_generated_at = bundle.get("generated_at_utc")
+    except Exception:
+        pass
     return {
         "service": "AirFareX",
         "status": "ok",
         "version": "2.0.0",
         "methodology": "MoSPI CPI 2024 Matched-Item Jevons + Fixed-Weight Young",
+        "bundle_max_date": bundle_max_date,
+        "bundle_generated_at_utc": bundle_generated_at,
     }
 
 
@@ -95,8 +109,12 @@ def metadata():
 @app.post("/api/refresh")
 @app.post("/api/dashboard/refresh")
 def refresh_cache():
-    STORE.invalidate()
-    return {"ok": True, "message": "RAM cache invalidated; next request reloads latest bundle."}
+    info = STORE.refresh()
+    return {
+        "ok": True,
+        "message": "RAM cache synced with latest R2/local bundle.",
+        **info,
+    }
 
 
 @app.get("/api/dashboard/bootstrap")
@@ -450,13 +468,15 @@ def dashboard_source_health():
     sources = bundle.get("source_summary", [])
     total = sum(int(s.get("observations", 0)) for s in sources)
     largest = max((float(s.get("share_pct", 0.0)) for s in sources), default=None)
+    configured = max(ACTIVE_PIPELINE_SOURCES, len(sources))
     return {
         "empty": len(sources) == 0,
         "kpis": {
             "total_observations": total,
             "observed_sources": len(sources),
-            "configured_sources": 11,
-            "source_coverage_pct": round(len(sources) / 11.0 * 100.0, 1),
+            "configured_sources": configured,
+            "active_pipeline_sources": ACTIVE_PIPELINE_SOURCES,
+            "source_coverage_pct": min(100.0, round(len(sources) / configured * 100.0, 1)),
             "largest_source_share": largest,
             "earliest_date": meta.get("min_date"),
             "latest_date": meta.get("max_date"),

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import RLock
@@ -38,6 +39,9 @@ R2_ENDPOINT_URL = os.getenv(
 
 R2_PARQUET_KEY = "processed/clean_observations.parquet"
 R2_BUNDLE_KEY = "processed/dashboard_bundle.json"
+R2_SYNC_TTL_SECONDS = int(os.getenv("R2_SYNC_TTL_SECONDS", "300"))
+DUCKDB_MEMORY_LIMIT = os.getenv("DUCKDB_MEMORY_LIMIT", "160MB").strip()
+DUCKDB_THREADS = max(1, int(os.getenv("DUCKDB_THREADS", "2")))
 
 DIRECT_AIRLINE_SOURCES = {
     "IndiGo Direct",
@@ -53,16 +57,28 @@ DIRECT_AIRLINE_SOURCES = {
 }
 
 
+def _r2_config() -> tuple[str, str, str, str, str]:
+    bucket = (os.getenv("R2_BUCKET") or R2_BUCKET).strip()
+    account_id = (os.getenv("R2_ACCOUNT_ID") or R2_ACCOUNT_ID).strip()
+    access_key = (os.getenv("R2_ACCESS_KEY_ID") or R2_ACCESS_KEY_ID).strip()
+    secret_key = (os.getenv("R2_SECRET_ACCESS_KEY") or R2_SECRET_ACCESS_KEY).strip()
+    endpoint = (os.getenv("R2_ENDPOINT_URL") or R2_ENDPOINT_URL).strip()
+    if not endpoint and account_id:
+        endpoint = f"https://{account_id}.r2.cloudflarestorage.com"
+    return bucket, account_id, access_key, secret_key, endpoint
+
+
 def _r2_client():
-    if not all([R2_BUCKET, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_ENDPOINT_URL]):
+    bucket, _, access_key, secret_key, endpoint = _r2_config()
+    if not all([bucket, access_key, secret_key, endpoint]):
         return None
     import boto3
 
     return boto3.client(
         "s3",
-        endpoint_url=R2_ENDPOINT_URL,
-        aws_access_key_id=R2_ACCESS_KEY_ID,
-        aws_secret_access_key=R2_SECRET_ACCESS_KEY,
+        endpoint_url=endpoint,
+        aws_access_key_id=access_key,
+        aws_secret_access_key=secret_key,
         region_name="auto",
     )
 
@@ -76,36 +92,40 @@ def _is_r2_not_found(exc: Exception) -> bool:
     return code in {"404", "NoSuchKey", "NotFound"} or status == "404"
 
 
+def _download_r2_atomic(client: Any, bucket: str, key: str, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = dest.with_name(f"{dest.name}.r2tmp")
+    try:
+        client.download_file(bucket, key, str(tmp_path))
+        tmp_path.replace(dest)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
 def download_r2_artifacts(
     parquet_path: Path = LOCAL_PARQUET_PATH,
     bundle_path: Path = DASHBOARD_BUNDLE_PATH,
 ) -> tuple[bool, bool]:
     client = _r2_client()
+    bucket = _r2_config()[0]
     if client is None:
         raise RuntimeError("R2 credentials missing in environment.")
 
     parquet_ok = False
     bundle_ok = False
 
-    parquet_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_pq = parquet_path.with_suffix(".r2tmp.parquet")
     try:
-        client.download_file(R2_BUCKET, R2_PARQUET_KEY, str(tmp_pq))
-        tmp_pq.replace(parquet_path)
+        _download_r2_atomic(client, bucket, R2_PARQUET_KEY, parquet_path)
         parquet_ok = True
     except Exception as exc:
-        tmp_pq.unlink(missing_ok=True)
         if not _is_r2_not_found(exc):
             raise
 
-    bundle_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_bundle = bundle_path.with_suffix(".r2tmp.json")
     try:
-        client.download_file(R2_BUCKET, R2_BUNDLE_KEY, str(tmp_bundle))
-        tmp_bundle.replace(bundle_path)
+        _download_r2_atomic(client, bucket, R2_BUNDLE_KEY, bundle_path)
         bundle_ok = True
     except Exception as exc:
-        tmp_bundle.unlink(missing_ok=True)
         if not _is_r2_not_found(exc):
             raise
 
@@ -117,10 +137,21 @@ def upload_r2_artifacts(
     bundle_path: Path = DASHBOARD_BUNDLE_PATH,
 ) -> None:
     client = _r2_client()
+    bucket = _r2_config()[0]
     if client is None:
         raise RuntimeError("R2 credentials missing in environment.")
-    client.upload_file(str(parquet_path), R2_BUCKET, R2_PARQUET_KEY)
-    client.upload_file(str(bundle_path), R2_BUCKET, R2_BUNDLE_KEY)
+    client.upload_file(
+        str(parquet_path),
+        bucket,
+        R2_PARQUET_KEY,
+        ExtraArgs={"ContentType": "application/octet-stream", "CacheControl": "no-cache"},
+    )
+    client.upload_file(
+        str(bundle_path),
+        bucket,
+        R2_BUNDLE_KEY,
+        ExtraArgs={"ContentType": "application/json", "CacheControl": "no-cache"},
+    )
 
 
 def read_clean_parquet(parquet_path: Path = LOCAL_PARQUET_PATH) -> pd.DataFrame:
@@ -159,25 +190,68 @@ def read_clean_parquet(parquet_path: Path = LOCAL_PARQUET_PATH) -> pd.DataFrame:
     return df
 
 
-def resolve_parquet_path() -> Path:
+def _sync_r2_cached_file(
+    key: str,
+    cached_path: Path,
+    known_etag: str | None,
+    force_check: bool = False,
+) -> tuple[Path, str | None, bool]:
+    """
+    Checks R2 ETag via lightweight HEAD request and atomically downloads ONLY when
+    the file is missing or R2 has a newer version. Falls back to existing local cache
+    on transient network errors so the live dashboard never goes down.
+    """
+    client = _r2_client()
+    bucket = _r2_config()[0]
+    if client is None:
+        if cached_path.exists():
+            return cached_path, known_etag, False
+        raise FileNotFoundError(f"{cached_path.name} not found locally and R2 credentials are not set.")
+
+    if not cached_path.exists():
+        _download_r2_atomic(client, bucket, key, cached_path)
+        etag = None
+        try:
+            etag = str(client.head_object(Bucket=bucket, Key=key).get("ETag") or "")
+        except Exception:
+            pass
+        return cached_path, etag, True
+
+    if not force_check and known_etag is not None:
+        return cached_path, known_etag, False
+
+    try:
+        head = client.head_object(Bucket=bucket, Key=key)
+        remote_etag = str(head.get("ETag") or "")
+        if not known_etag or (remote_etag and remote_etag != known_etag):
+            _download_r2_atomic(client, bucket, key, cached_path)
+            return cached_path, remote_etag, True
+        return cached_path, remote_etag, False
+    except Exception:
+        return cached_path, known_etag, False
+
+
+def resolve_parquet_path(force_r2_check: bool = False) -> Path:
     prefer_r2 = os.getenv("RENDER", "").lower() == "true"
     if LOCAL_PARQUET_PATH.exists() and not prefer_r2:
         return LOCAL_PARQUET_PATH
 
-    client = _r2_client()
-    if client is None:
+    cache_dir = Path(tempfile.gettempdir()) / "airfarex"
+    cached_path = cache_dir / "clean_observations.parquet"
+    if _r2_client() is None:
         if LOCAL_PARQUET_PATH.exists():
             return LOCAL_PARQUET_PATH
         raise FileNotFoundError(
             f"Clean Parquet not found at {LOCAL_PARQUET_PATH} and R2 credentials are not set."
         )
 
-    cache_dir = Path(tempfile.gettempdir()) / "airfarex"
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    cached_path = cache_dir / "clean_observations.parquet"
-    if not cached_path.exists():
-        client.download_file(R2_BUCKET, R2_PARQUET_KEY, str(cached_path))
-    return cached_path
+    path, _, _ = _sync_r2_cached_file(
+        key=R2_PARQUET_KEY,
+        cached_path=cached_path,
+        known_etag=None if force_r2_check else "",
+        force_check=force_r2_check,
+    )
+    return path
 
 
 def write_clean_parquet(clean_df: pd.DataFrame, output_path: Path = LOCAL_PARQUET_PATH) -> Path:
@@ -511,8 +585,10 @@ def build_dashboard_bundle(
     tmp_json.replace(output_path)
 
     BACKTEST_REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with BACKTEST_REPORT_PATH.open("w", encoding="utf-8") as f:
+    tmp_bt = BACKTEST_REPORT_PATH.with_suffix(".tmp.json")
+    with tmp_bt.open("w", encoding="utf-8") as f:
         json.dump(backtest_res, f, indent=2, default=str)
+    tmp_bt.replace(BACKTEST_REPORT_PATH)
 
     return bundle
 
@@ -522,13 +598,20 @@ class FastRamStore:
         self._lock = RLock()
         self._bundle_mtime: int | None = None
         self._bundle_cache: dict[str, Any] | None = None
+        self._bundle_etag: str | None = None
+        self._bundle_last_r2_check: float = 0.0
+
         self._duck_conn: duckdb.DuckDBPyConnection | None = None
         self._duck_parquet_sig: tuple[str, int, int] | None = None
+        self._parquet_etag: str | None = None
+        self._parquet_last_r2_check: float = 0.0
 
     def invalidate(self) -> None:
         with self._lock:
             self._bundle_mtime = None
             self._bundle_cache = None
+            self._bundle_last_r2_check = 0.0
+            self._parquet_last_r2_check = 0.0
             if self._duck_conn is not None:
                 try:
                     self._duck_conn.close()
@@ -537,7 +620,19 @@ class FastRamStore:
                 self._duck_conn = None
                 self._duck_parquet_sig = None
 
-    def _resolve_bundle_path(self) -> Path:
+    def refresh(self) -> dict[str, Any]:
+        """Forces an immediate R2 ETag check and reloads bundle into RAM."""
+        with self._lock:
+            self.invalidate()
+            bundle = self.get_bundle(force_r2_check=True)
+            meta = bundle.get("metadata", {})
+            return {
+                "max_date": meta.get("max_date"),
+                "generated_at_utc": bundle.get("generated_at_utc"),
+                "total_clean_observations": meta.get("total_clean_observations"),
+            }
+
+    def _resolve_bundle_path(self, force_r2_check: bool = False) -> Path:
         prefer_r2 = os.getenv("RENDER", "").lower() == "true"
         if DASHBOARD_BUNDLE_PATH.exists() and not prefer_r2:
             return DASHBOARD_BUNDLE_PATH
@@ -552,19 +647,58 @@ class FastRamStore:
 
         if prefer_r2:
             cache_dir = Path(tempfile.gettempdir()) / "airfarex"
-            cache_dir.mkdir(parents=True, exist_ok=True)
             cached_path = cache_dir / "dashboard_bundle.json"
-            if not cached_path.exists():
-                client.download_file(R2_BUCKET, R2_BUNDLE_KEY, str(cached_path))
+            now = time.monotonic()
+            ttl_expired = (now - self._bundle_last_r2_check) >= R2_SYNC_TTL_SECONDS
+            if force_r2_check or ttl_expired or not cached_path.exists():
+                path, new_etag, updated = _sync_r2_cached_file(
+                    key=R2_BUNDLE_KEY,
+                    cached_path=cached_path,
+                    known_etag=self._bundle_etag,
+                    force_check=True,
+                )
+                self._bundle_etag = new_etag
+                self._bundle_last_r2_check = now
+                if updated:
+                    self._bundle_cache = None
+                    self._bundle_mtime = None
+                return path
             return cached_path
 
-        DASHBOARD_BUNDLE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        client.download_file(R2_BUCKET, R2_BUNDLE_KEY, str(DASHBOARD_BUNDLE_PATH))
+        _download_r2_atomic(client, _r2_config()[0], R2_BUNDLE_KEY, DASHBOARD_BUNDLE_PATH)
         return DASHBOARD_BUNDLE_PATH
 
-    def get_bundle(self) -> dict[str, Any]:
+    def _resolve_parquet_cached(self, force_r2_check: bool = False) -> Path:
+        prefer_r2 = os.getenv("RENDER", "").lower() == "true"
+        if LOCAL_PARQUET_PATH.exists() and not prefer_r2:
+            return LOCAL_PARQUET_PATH
+
+        if _r2_client() is None:
+            if LOCAL_PARQUET_PATH.exists():
+                return LOCAL_PARQUET_PATH
+            raise FileNotFoundError(
+                f"Clean Parquet not found at {LOCAL_PARQUET_PATH} and R2 credentials are not set."
+            )
+
+        cache_dir = Path(tempfile.gettempdir()) / "airfarex"
+        cached_path = cache_dir / "clean_observations.parquet"
+        now = time.monotonic()
+        ttl_expired = (now - self._parquet_last_r2_check) >= R2_SYNC_TTL_SECONDS
+        if force_r2_check or ttl_expired or not cached_path.exists():
+            path, new_etag, _ = _sync_r2_cached_file(
+                key=R2_PARQUET_KEY,
+                cached_path=cached_path,
+                known_etag=self._parquet_etag,
+                force_check=True,
+            )
+            self._parquet_etag = new_etag
+            self._parquet_last_r2_check = now
+            return path
+        return cached_path
+
+    def get_bundle(self, force_r2_check: bool = False) -> dict[str, Any]:
         with self._lock:
-            bundle_path = self._resolve_bundle_path()
+            bundle_path = self._resolve_bundle_path(force_r2_check=force_r2_check)
             mtime = bundle_path.stat().st_mtime_ns
             if self._bundle_cache is None or self._bundle_mtime != mtime:
                 with bundle_path.open("r", encoding="utf-8") as f:
@@ -574,11 +708,11 @@ class FastRamStore:
             return self._bundle_cache
 
     def _get_duckdb(self) -> duckdb.DuckDBPyConnection:
-        pq_path = resolve_parquet_path()
-        stat = pq_path.stat()
-        sig = (str(pq_path), stat.st_mtime_ns, stat.st_size)
-
         with self._lock:
+            pq_path = self._resolve_parquet_cached()
+            stat = pq_path.stat()
+            sig = (str(pq_path), stat.st_mtime_ns, stat.st_size)
+
             if self._duck_conn is None or self._duck_parquet_sig != sig:
                 if self._duck_conn is not None:
                     try:
@@ -586,8 +720,8 @@ class FastRamStore:
                     except Exception:
                         pass
                 conn = duckdb.connect(database=":memory:")
-                conn.execute("SET memory_limit='220MB'")
-                conn.execute("SET threads=4")
+                conn.execute(f"SET memory_limit='{DUCKDB_MEMORY_LIMIT}'")
+                conn.execute(f"SET threads={DUCKDB_THREADS}")
                 escaped = str(pq_path).replace("'", "''")
                 conn.execute(
                     f"CREATE OR REPLACE VIEW observations AS SELECT * FROM read_parquet('{escaped}')"
